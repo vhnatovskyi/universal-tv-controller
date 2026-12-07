@@ -8,6 +8,46 @@ permissions:
   contents: write
 
 jobs:
+  container:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate release version
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, xml.etree.ElementTree as ET
+          version = json.load(open('version.json'))['version']
+          app = ET.parse('src/App/BraviaRemote.csproj').findtext('./PropertyGroup/ApplicationDisplayVersion')
+          assert os.environ['GITHUB_REF_NAME'] == f'v{version}' and app == version, 'Version, desktop project and tag must match'
+          PY
+      - name: Test shared Google TV protocol and web API on Linux
+        run: docker build --target tests .
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image name
+        id: image
+        shell: bash
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ github.ref_name }}
+            ${{ steps.image.outputs.name }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ github.ref_name }}
+
   publish:
     runs-on: windows-2025
     steps:

@@ -1,0 +1,191 @@
+﻿using System.Net;
+using System.Net.Http.Json;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using TvRemote.Web;
+using static UniversalTvRemote.GoogleTvWire;
+
+var directory = Path.Combine(Path.GetTempPath(), "tvremote-http-test-" + Guid.NewGuid().ToString("N"));
+var previousToken = Environment.GetEnvironmentVariable("TVREMOTE_ACCESS_TOKEN");
+var previousData = Environment.GetEnvironmentVariable("TVREMOTE_DATA");
+Environment.SetEnvironmentVariable("TVREMOTE_ACCESS_TOKEN", Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
+Environment.SetEnvironmentVariable("TVREMOTE_DATA", directory);
+using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+var token = timeout.Token;
+using var rsa = RSA.Create(2048);
+var request = new CertificateRequest("CN=Google TV emulator", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+using var generated = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+using var certificate = X509CertificateLoader.LoadPkcs12(generated.Export(X509ContentType.Pkcs12, ""), "");
+var pairingListener = new TcpListener(IPAddress.Loopback, 6467);
+var remoteListener = new TcpListener(IPAddress.Loopback, 6466);
+pairingListener.Start(); remoteListener.Start();
+WebApplication? app = null;
+HttpClient? http = null;
+try
+{
+    await StartWebAsync();
+    // Exercise cancellation before any credentials can be persisted.
+    var cancelCode = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var cancelledPeer = ServePairingAsync(cancelCode, success: false);
+    var session = await StartPairingAsync();
+    await cancelCode.Task.WaitAsync(token);
+    await CallAsync(HttpMethod.Post, "/api/pairings", new { name = "Busy", address = "192.168.50.40" }, 409);
+    await CallAsync(HttpMethod.Delete, $"/api/pairings/{session}", null, 204);
+    await cancelledPeer.WaitAsync(token);
+    if ((await CallAsync(HttpMethod.Get, "/api/tvs")).GetArrayLength() != 0) throw new Exception("Cancelled pairing saved credentials.");
+
+    // A well-formed but cryptographically incorrect PIN must terminate cleanly.
+    var wrongCode = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var wrongPeer = ServePairingAsync(wrongCode, success: false);
+    session = await StartPairingAsync();
+    var valid = await wrongCode.Task.WaitAsync(token);
+    var wrong = ((Convert.ToByte(valid[..2], 16) ^ 1).ToString("X2")) + valid[2..];
+    await CallAsync(HttpMethod.Post, $"/api/pairings/{session}/code", new { code = wrong }, 400);
+    await wrongPeer.WaitAsync(token);
+    await CallAsync(HttpMethod.Delete, $"/api/pairings/{session}", null, 204);
+
+    // Real TLS client certificate + Google TV PIN hash + HTTP round-trip.
+    var correctCode = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var successPeer = ServePairingAsync(correctCode, success: true);
+    session = await StartPairingAsync();
+    await CallAsync(HttpMethod.Post, $"/api/pairings/{session}/code", new { code = "xyz" }, 400);
+    var paired = await CallAsync(HttpMethod.Post, $"/api/pairings/{session}/code", new { code = await correctCode.Task.WaitAsync(token) });
+    await successPeer.WaitAsync(token);
+    var id = paired.GetProperty("id").GetGuid();
+    var list = await CallAsync(HttpMethod.Get, "/api/tvs");
+    if (list.GetArrayLength() != 1 || list[0].TryGetProperty("pairing", out _)) throw new Exception("Profile list invalid or leaked secrets.");
+    await CallAsync(HttpMethod.Put, $"/api/tvs/{id}", new { name = "Нова назва", address = "192.168.50.41", macAddress = "02-11-22-33-44-55" });
+    await CallAsync(HttpMethod.Post, $"/api/tvs/{id}/commands", new { action = "unsupported" }, 400);
+    await CallAsync(HttpMethod.Post, $"/api/tvs/{id}/commands", new { action = "setVolume", volume = 101 }, 400);
+    // Recreate the entire web host, not just the store object.
+    http!.Dispose(); await app!.StopAsync(token); await app.DisposeAsync(); app = null;
+    await StartWebAsync();
+    var persisted = (await CallAsync(HttpMethod.Get, "/api/tvs"))[0];
+    if (persisted.GetProperty("id").GetGuid() != id || persisted.GetProperty("address").GetString() != "192.168.50.41" || persisted.GetProperty("macAddress").GetString() != "02:11:22:33:44:55")
+        throw new Exception("Profile edit did not survive web host restart.");
+    var keyPeer = ServeRemoteAsync(certificate, expectedKey: 19);
+    await CallAsync(HttpMethod.Post, $"/api/tvs/{id}/commands", new { action = "up" });
+    await keyPeer.WaitAsync(token);
+    // Changed TV certificate is never trusted just because the address matches.
+    using var otherRsa = RSA.Create(2048);
+    var otherRequest = new CertificateRequest("CN=Untrusted TV", otherRsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+    using var otherCertificate = otherRequest.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+    var untrustedPeer = ServeRemoteAsync(otherCertificate, expectedKey: null);
+    await CallAsync(HttpMethod.Post, $"/api/tvs/{id}/commands", new { action = "up" }, 502);
+    await untrustedPeer.WaitAsync(token);
+    await CallAsync(HttpMethod.Delete, $"/api/tvs/{id}", null, 204);
+    // Host shutdown while waiting for a code closes the TV socket without saving.
+    var shutdownCode = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var shutdownPeer = ServePairingAsync(shutdownCode, success: false);
+    await StartPairingAsync();
+    await shutdownCode.Task.WaitAsync(token);
+    await app!.StopAsync(token);
+    await shutdownPeer.WaitAsync(token);
+    if (new ProfileStore().List().Length != 0) throw new Exception("Shutdown saved an unfinished pairing.");
+    Console.WriteLine("PASS: HTTP → real Google TV TLS pairing/PIN proof → persistence → host restart → remote key; invalid code, malformed code, conflict, cancel, changed-certificate rejection, shutdown cleanup.");
+}
+finally
+{
+    http?.Dispose();
+    if (app is not null) { await app.StopAsync(); await app.DisposeAsync(); }
+    pairingListener.Stop(); remoteListener.Stop();
+    Environment.SetEnvironmentVariable("TVREMOTE_ACCESS_TOKEN", previousToken);
+    Environment.SetEnvironmentVariable("TVREMOTE_DATA", previousData);
+    File.Delete(Path.Combine(directory, "profiles.json")); File.Delete(Path.Combine(directory, "profiles.json.tmp"));
+    if (Directory.Exists(directory)) Directory.Delete(directory);
+}
+
+async Task StartWebAsync()
+{
+    app = WebServer.Build(["--urls", "http://127.0.0.1:0", "--contentRoot", Path.GetFullPath("src/Web")], builder =>
+    {
+        builder.Logging.ClearProviders();
+        // Only tests redirect a validated private IP to loopback; no production config bypass.
+        builder.Services.AddSingleton<GoogleTvTransport, LoopbackTransport>();
+    });
+    await app.StartAsync(token);
+    var url = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+    http = new HttpClient { BaseAddress = new Uri(url), Timeout = TimeSpan.FromSeconds(15) };
+    http.DefaultRequestHeaders.Add("X-Remote-Token", Environment.GetEnvironmentVariable("TVREMOTE_ACCESS_TOKEN"));
+}
+async Task<Guid> StartPairingAsync() => (await CallAsync(HttpMethod.Post, "/api/pairings", new { name = "Вітальня", address = "192.168.50.40" })).GetProperty("id").GetGuid();
+async Task<JsonElement> CallAsync(HttpMethod method, string path, object? body = null, int expected = 200)
+{
+    using var message = new HttpRequestMessage(method, path);
+    if (body is not null) message.Content = JsonContent.Create(body);
+    using var response = await http!.SendAsync(message, token);
+    var text = await response.Content.ReadAsStringAsync(token);
+    if ((int)response.StatusCode != expected) throw new Exception($"{method} {path}: expected {expected}, got {(int)response.StatusCode}: {text}");
+    if (text.Contains("Certificate", StringComparison.OrdinalIgnoreCase) || text.Contains("Fingerprint", StringComparison.OrdinalIgnoreCase)) throw new Exception("HTTP leaked pairing secrets.");
+    return string.IsNullOrEmpty(text) ? default : JsonDocument.Parse(text).RootElement.Clone();
+}
+async Task<SslStream> AcceptTlsAsync(TcpListener listener, X509Certificate2 server)
+{
+    var tcp = await listener.AcceptTcpClientAsync(token);
+    var stream = new SslStream(tcp.GetStream(), false, (_, _, _, _) => true);
+    try
+    {
+        await stream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = server, ClientCertificateRequired = true }, token);
+        return stream;
+    }
+    catch { stream.Dispose(); tcp.Dispose(); throw; }
+}
+async Task ServePairingAsync(TaskCompletionSource<string> code, bool success)
+{
+    using var stream = await AcceptTlsAsync(pairingListener, certificate);
+    foreach (var (incoming, outgoing) in new[] { (10, 11), (20, 20), (30, 31) })
+    {
+        var fields = ReadFields(await ReceiveAsync(stream, token));
+        if (!fields.Any(f => f.Number == incoming)) throw new Exception("Invalid pairing message.");
+        await SendAsync(stream, Message(Number(1, 2), Number(2, 200), Bytes(outgoing, [])), token);
+    }
+    using var clientCertificate = X509CertificateLoader.LoadCertificate(stream.RemoteCertificate!.GetRawCertData());
+    using var clientKey = clientCertificate.GetRSAPublicKey();
+    using var serverKey = certificate.GetRSAPublicKey();
+    var own = clientKey!.ExportParameters(false); var peer = serverKey!.ExportParameters(false);
+    var pinSuffix = new byte[] { 0x12, 0x34 };
+    var proof = SHA256.HashData(Message(own.Modulus!, own.Exponent!, peer.Modulus!, peer.Exponent!, pinSuffix));
+    code.SetResult(Convert.ToHexString([proof[0], ..pinSuffix]));
+    if (!success)
+    {
+        if (await stream.ReadAsync(new byte[1], token) != 0) throw new Exception("Cancelled/invalid pairing submitted a secret.");
+        return;
+    }
+    var secret = ReadFields(ReadFields(await ReceiveAsync(stream, token)).Single(f => f.Number == 40).Data!).Single(f => f.Number == 1).Data!;
+    if (!CryptographicOperations.FixedTimeEquals(secret, proof)) throw new Exception("Pairing proof mismatch.");
+    await SendAsync(stream, Message(Number(1, 2), Number(2, 200), Bytes(41, [])), token);
+}
+async Task ServeRemoteAsync(X509Certificate2 server, uint? expectedKey)
+{
+    try
+    {
+        using var stream = await AcceptTlsAsync(remoteListener, server);
+        if (expectedKey is null)
+        {
+            if (await stream.ReadAsync(new byte[1], token) != 0) throw new Exception("Command sent to untrusted TV.");
+            return;
+        }
+        await SendAsync(stream, Bytes(1, Number(1, 639)), token);
+        var configure = ReadFields(await ReceiveAsync(stream, token));
+        if (configure.Single().Number != 1) throw new Exception("Missing configure.");
+        await SendAsync(stream, Bytes(2, []), token);
+        if (ReadFields(await ReceiveAsync(stream, token)).Single().Number != 2) throw new Exception("Missing activation.");
+        await SendAsync(stream, Bytes(40, Number(1, 1)), token);
+        var key = ReadFields(ReadFields(await ReceiveAsync(stream, token)).Single(f => f.Number == 10).Data!);
+        if (key.Single(f => f.Number == 1).Value != expectedKey || key.Single(f => f.Number == 2).Value != 3) throw new Exception("Wrong remote key.");
+    }
+    catch (Exception error) when (expectedKey is null && error is AuthenticationException or IOException) { }
+}
+sealed class LoopbackTransport : GoogleTvTransport
+{
+    protected override IPAddress ResolveAddress(IPAddress address) => IPAddress.Loopback;
+}

@@ -1,0 +1,36 @@
+﻿<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827"><title>TV Remote · Локальний пульт</title>
+<link rel="stylesheet" href="/app.css"><script src="/app.js" defer></script>
+</head>
+<body>
+<main>
+<header><span class="eyebrow">THINKCENTRE · LOCAL NETWORK</span><h1>Твій пульт.<br><span>У браузері.</span></h1><p>Google TV та Sony BRAVIA · без застосунку на телефоні</p></header>
+<section id="login"><h2>Доступ до пульта</h2><form id="loginForm"><label>Ключ доступу сервера<input id="token" type="password" autocomplete="current-password" required></label><button>Підключитися</button></form><p class="hint">Ключ задається власником сервера. Зберігається лише на час цієї вкладки.</p></section>
+<div id="workspace" hidden>
+<section><div class="heading"><h2>Мої телевізори</h2><button id="logout" class="quiet">Вийти</button></div><label>Активний телевізор<select id="tvs"></select></label>
+<details id="profileSettings"><summary>Налаштування профілю</summary><form id="profileForm">
+<label>Назва<input id="profileName" maxlength="80" required></label>
+<label>Локальна IPv4-адреса<input id="profileAddress" inputmode="decimal" required></label>
+<label>MAC для пробудження (необов’язково)<input id="profileMac" placeholder="02:11:22:33:44:55" autocomplete="off"></label>
+<p class="hint">Зміна IP зберігає спарювання лише з тим самим ТВ. Інший телевізор потрібно спарувати заново. Для пробудження ввімкни Remote start на ТВ; підтримка залежить від моделі й мережі.</p>
+<button>Зберегти профіль</button></form><button id="remove" class="quiet">Видалити вибраний профіль</button></details></section>
+<section id="remote"><div class="heading"><h2>Керування</h2><button data-action="power" aria-label="Живлення">⏻</button></div>
+<div class="toolbar"><button data-action="back">Назад</button><button data-action="home">Додому</button><button data-action="settings">Опції</button></div>
+<div class="dpad"><button class="up" data-action="up" aria-label="Вгору">▲</button><button class="left" data-action="left" aria-label="Ліворуч">◀</button><button class="center" data-action="ok">OK</button><button class="right" data-action="right" aria-label="Праворуч">▶</button><button class="down" data-action="down" aria-label="Вниз">▼</button></div>
+<div class="toolbar"><button data-action="volumeDown" aria-label="Зменшити гучність">−</button><button data-action="mute">Без звуку</button><button data-action="volumeUp" aria-label="Збільшити гучність">+</button></div>
+<div class="toolbar"><button data-action="volume">Гучність?</button><button data-action="input">Джерело</button></div>
+<div class="toolbar"><button data-action="powerOn">Увімкнути</button><button data-action="powerOff">Вимкнути</button></div>
+<button id="wake" data-action="wake">Пробудити (WoL)</button>
+<form id="volumeForm"><label>Точна гучність (0–100)<input id="volumeTarget" type="number" min="0" max="100" step="1" value="10" required></label><button>Застосувати гучність</button></form>
+<div class="toolbar" aria-label="Швидка гучність"><button data-volume="3">3</button><button data-volume="5">5</button><button data-volume="10">10</button><button data-volume="30">30</button></div>
+<div class="toolbar shortcuts"><button data-package="com.google.android.youtube.tv">YouTube</button><button data-package="com.netflix.ninja">Netflix</button><button data-package="com.kyivstar.tv.androidtv">Київстар ТБ</button></div>
+<form id="textForm"><label>Текст на телевізор<input id="tvText" maxlength="1000" placeholder="Спочатку відкрий текстове поле на ТВ" required></label><button>Надіслати текст</button></form>
+</section>
+<section><h2>Додати телевізор</h2><button id="discover">Знайти в мережі</button><div id="found"></div><p class="hint">Не знайдено? Вкажи IP вручну. Телевізор має бути ввімкнений і в тій самій мережі.</p><form id="pairForm"><label>Назва<input id="name" maxlength="80" placeholder="Вітальня" required></label><label>Локальна IPv4-адреса<input id="address" placeholder="192.168.1.50" inputmode="decimal" required></label><button>Почати спарювання</button></form>
+<form id="codeForm" hidden><p id="pairExpiry" class="hint"></p><label>Шість символів з екрана ТВ<input id="code" minlength="6" maxlength="6" pattern="[a-fA-F0-9]{6}" autocomplete="off" required></label><button>Підтвердити</button><button id="cancelPair" type="button" class="quiet">Скасувати</button></form></section>
+</div>
+<p id="status" role="status" aria-live="polite">Сервер з'єднує телефон і телевізор у твоїй мережі.</p><footer>LOCAL FIRST · Вебверсія · preview</footer>
+</main></body></html>

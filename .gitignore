@@ -13,3 +13,6 @@ bin/
 obj/
 .vs/
 *.user
+
+# Server pairing credentials and local state
+/data/

@@ -1,0 +1,96 @@
+# Локальна вебверсія Universal TV Controller
+
+Сервер на ThinkCentre, керування Google TV / Sony BRAVIA з Safari/Chrome на телефоні без встановлення застосунку. **Це частина основного репозиторію**, а не окрема копія протоколу. Desktop MAUI та ASP.NET Core мають прямий ProjectReference на одну [Shared-бібліотеку](../src/Shared/BraviaRemote.Shared.csproj).
+
+Sony IP Control може залишатися вимкненим: використовуємо Google TV Remote Service зі спарюванням кодом, без Sony REST/IRCC та PSK. Ручне введення IP лише задає адресу для Google TV; серверу потрібен доступ до цього сервісу на ТВ.
+
+## Документи
+
+- [Специфікація й roadmap](WEB-SPECIFICATION.uk.md)
+- [Архітектурне рішення: один репозиторій, два артефакти](ARCHITECTURE.uk.md)
+- [Перевірки й обмеження](WEB-VALIDATION.uk.md)
+
+## ThinkCentre: Linux + Docker Compose
+
+Рекомендовано Linux x86-64, Docker Engine та Compose v2, Ethernet на сервері й DHCP reservation для сервера/ТВ. Телефон, сервер та ТВ мають бачити одне одного в LAN; guest Wi-Fi/client isolation можуть блокувати зв'язок.
+
+Команди виконуються з кореня репозиторію:
+
+```sh
+cp .env.example .env
+# Заміни значення у .env на випадковий ключ: openssl rand -hex 32
+docker compose up -d --build
+```
+
+Відкрий на телефоні `http://<LAN-IP-ThinkCentre>:8080`, введи ключ з `.env`, знайди ТВ або вкажи його IP вручну, почни спарювання та введи 6 символів з екрана. Сервер потрібно спарувати окремо від desktop-клієнта; він має власний сертифікат. Ключ сервера не є Sony PSK і не є кодом телевізора.
+
+Compose використовує **host networking** для mDNS. `ports:` не потрібен. Потрібні TCP 8080 телефон → сервер, TCP 6466/6467 сервер → ТВ, UDP mDNS `224.0.0.251:5353`. Для WoL додатково UDP broadcast :9. Вхідний 8080 дозволь у firewall лише з домашньої підмережі. Автоматичний пошук у Docker Desktop Windows/macOS не гарантовано; орієнтир — native Linux, fallback — ручний IP.
+
+HTTP у preview не шифрує ключ і текст між телефоном та сервером: використовуй довірену LAN, не відкривай порт у WAN. Для недовіреної мережі потрібен HTTPS. Канал сервер → ТВ використовує TLS із pinning сертифіката після спарювання. Увесь UI локальний, без CDN та хмарного акаунта; після завантаження образу інтернет для роботи сервера не потрібен.
+
+## Що реалізовано
+
+- Адаптивний український UI, доступ спільним ключем, вибір кількох ТВ.
+- mDNS discovery, ручний IPv4 RFC1918, спарювання кодом; 2 хв на введення, cancel і завершення при shutdown.
+- Профілі та сертифікати у persistent volume; редагування назви/IP/MAC без втрати pairing.
+- D-pad, OK, Home, Back, input, settings, power toggle та явне on/off.
+- Гучність ±, mute, читання рівня, точне значення 0–100 і presets 3/5/10/30 (не вище реального максимуму ТВ).
+- Текст у відкрите поле ТВ, YouTube/Netflix/Київстар ТБ.
+- Окреме пробудження WoL за збереженою MAC; успіх лише після підтвердження power state через Google TV.
+- Одна дія на конкретний ТВ, різні ТВ — паралельно; без необмеженої черги. Одна pairing session на сервер.
+- Збереження вибраного ТВ на час вкладки; мережеві помилки й обмежений час HTTP-очікування.
+
+WoL залежить від моделі/мережі й налаштування Remote start / Powered on by apps на ТВ. Явне «Увімкнути» використовує Google TV POWER, а «Пробудити (WoL)» — magic packet без повторних power toggle. MAC можна залишити порожньою; тоді WoL-кнопка недоступна. Зміна IP працює для того самого спарованого ТВ; заміна телевізора вимагає нового pairing. Підтримки Sony REST/IRCC немає і не потрібно.
+
+Постійні TV-сесії, live active-app/volume, утримання кнопок та browser session замість shared token залишаються в roadmap. Реальний телевізор та фізичні Safari/Chrome ще не перевірені.
+
+## Дані й оновлення
+
+```sh
+docker compose down
+docker compose up -d --build
+```
+
+Не додавай `-v` до down, якщо хочеш зберегти pairing. Файл `/data/profiles.json` у named volume `tvremote-data` містить приватні ключі, не зашифрований; Linux directory mode 0700, file mode 0600. Backup слід зберігати як секрет. Контейнер non-root, read-only root filesystem, tmpfs для /tmp, capabilities dropped. Видалення профілю на сервері не відкликає його сертифікат на ТВ; за потреби видали довірений пульт і в налаштуваннях телевізора.
+
+## Розробка та перевірки
+
+Потрібен .NET SDK 10 або сумісний новіший. Для Web не потрібні MAUI workloads. Dockerfile копіює лише Web, Shared та спільні build properties; desktop не потрапляє у runtime-образ.
+
+```powershell
+$keyBytes = New-Object byte[] 32
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($keyBytes)
+$rng.Dispose()
+$env:TVREMOTE_ACCESS_TOKEN = -join ($keyBytes | ForEach-Object { $_.ToString('x2') })
+# Подивись ключ локально для входу: $env:TVREMOTE_ACCESS_TOKEN
+$env:TVREMOTE_DATA = "$PWD/data"
+dotnet run --project src/Web/TvRemote.Web.csproj --urls http://0.0.0.0:8080
+```
+
+В іншому терміналі:
+
+```powershell
+dotnet build src/Web/TvRemote.Web.csproj -c Release
+dotnet run --project tests/GoogleTvProtocol/GoogleTvProtocol.csproj -c Release
+dotnet run --project tests/WebServices/WebServices.csproj -c Release
+dotnet run --project tests/WebIntegration/WebIntegration.csproj -c Release
+node --check src/Web/wwwroot/app.js
+# Для запущеного сервера, з його TVREMOTE_ACCESS_TOKEN:
+./scripts/Test-Web.ps1 -BaseUrl http://localhost:8080
+```
+
+Протокольні та web integration тести займають TCP 6466/6467 на loopback; запускай їх послідовно. Немає звернень до справжнього ТВ: приватні IP у тестовому API перенаправляє на loopback тільки тестова DI-реєстрація. У production немає налаштування для обходу LAN-валідації.
+
+```sh
+# Усі три набори тестів у Linux:
+docker build --target tests -t universal-tv-controller:web-tests .
+# Лише runtime-образ:
+docker build -t universal-tv-controller:web-dev .
+```
+
+## Артефакти одного релізу
+
+Наявний Windows release workflow зберігає EXE installer/portable ZIP/checksums. Новий незалежний container job того самого тега `vX.Y.Z` перевіряє версію, запускає Linux-тести та публікує `ghcr.io/vhnatovskyi/universal-tv-controller:vX.Y.Z` і `:latest`. Для контрольованого оновлення краще фіксувати версію. Для приватного GHCR потрібен `docker login ghcr.io` з правом читання пакета.
+
+Це опис підготовленого workflow, **не твердження про вже опублікований image**. Інтеграцію збережено локальним комітом в основному репозиторії. Push, тегів та віддаленої публікації не виконано. Локальний Compose за замовчуванням збирає з вихідного коду.

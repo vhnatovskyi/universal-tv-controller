@@ -30,9 +30,10 @@ public static partial class GoogleTvApps
     // Sony requires feature 16 for system key injection, even though volume works without it.
     private const uint SystemControl = 16;
 
-    public static async Task TypeTextAsync(IPAddress address, GoogleTvPairing pairing, string text)
+    public static async Task TypeTextAsync(IPAddress address, GoogleTvPairing pairing, string text, CancellationToken cancellation = default)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
         var token = timeout.Token;
         using var certificate = X509CertificateLoader.LoadPkcs12(Convert.FromBase64String(pairing.Certificate), "");
         using var client = new TcpClient(address.AddressFamily);
@@ -80,9 +81,10 @@ public static partial class GoogleTvApps
         await Task.Delay(250, token);
     }
 
-    public static async Task<int> ControlAsync(IPAddress address, GoogleTvPairing pairing, int? sonyKey = null, bool? power = null)
+    public static async Task<int> ControlAsync(IPAddress address, GoogleTvPairing pairing, int? sonyKey = null, bool? power = null, CancellationToken cancellation = default)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
         var token = timeout.Token;
         using var certificate = X509CertificateLoader.LoadPkcs12(Convert.FromBase64String(pairing.Certificate), "");
         using var client = new TcpClient(address.AddressFamily);
@@ -156,7 +158,7 @@ public static partial class GoogleTvApps
     }
 
     public static async Task<GoogleTvPairing?> PairAsync(
-        IPAddress address, Func<bool, Task<string?>> readCode)
+        IPAddress address, Func<bool, Task<string?>> readCode, CancellationToken cancellation = default)
     {
         using var rsa = RSA.Create(2048);
         var request = new CertificateRequest($"CN=Universal TV Controller {Guid.NewGuid():N}", rsa,
@@ -165,7 +167,8 @@ public static partial class GoogleTvApps
         var certificateBytes = generated.Export(X509ContentType.Pkcs12, "");
         using var certificate = X509CertificateLoader.LoadPkcs12(certificateBytes, "");
         using var client = new TcpClient(address.AddressFamily);
-        using var handshake = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        using var handshake = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        handshake.CancelAfter(TimeSpan.FromSeconds(8));
         await client.ConnectAsync(address, 6467, handshake.Token);
         using var tls = new SslStream(client.GetStream(), false, (_, peer, _, _) => peer is not null);
         await AuthenticateAsync(tls, address, certificate, handshake.Token);
@@ -179,7 +182,7 @@ public static partial class GoogleTvApps
         var incorrect = false;
         while (true)
         {
-            var code = await readCode(incorrect);
+            var code = await readCode(incorrect).WaitAsync(cancellation);
             if (code is null)
                 return null;
 
@@ -190,19 +193,20 @@ public static partial class GoogleTvApps
                 continue;
             }
 
-            using var confirmation = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            using var confirmation = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            confirmation.CancelAfter(TimeSpan.FromSeconds(5));
             await PairMessageAsync(tls, 40, Bytes(1, secret), 41, confirmation.Token);
             return new(Convert.ToHexString(server.GetCertHash(HashAlgorithmName.SHA256)), Convert.ToBase64String(certificateBytes));
         }
     }
 
-    public static async Task LaunchAsync(IPAddress address, GoogleTvPairing pairing, string package)
+    public static async Task LaunchAsync(IPAddress address, GoogleTvPairing pairing, string package, CancellationToken cancellation = default)
     {
         foreach (var useLegacyLink in new[] { false, true })
         {
             try
             {
-                if (await LaunchAttemptAsync(address, pairing, package, useLegacyLink))
+                if (await LaunchAttemptAsync(address, pairing, package, useLegacyLink, cancellation))
                     return;
             }
             catch (AppLaunchUnconfirmedException)
@@ -218,9 +222,10 @@ public static partial class GoogleTvApps
     }
 
     private static async Task<bool> LaunchAttemptAsync(
-        IPAddress address, GoogleTvPairing pairing, string package, bool useLegacyLink)
+        IPAddress address, GoogleTvPairing pairing, string package, bool useLegacyLink, CancellationToken cancellation)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        timeout.CancelAfter(TimeSpan.FromSeconds(12));
         var token = timeout.Token;
         using var certificate = X509CertificateLoader.LoadPkcs12(Convert.FromBase64String(pairing.Certificate), "");
         using var client = new TcpClient(address.AddressFamily);

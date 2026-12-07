@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="GoogleTvProtocol" />
+    <InternalsVisibleTo Include="WebIntegration" />
   </ItemGroup>
 </Project>

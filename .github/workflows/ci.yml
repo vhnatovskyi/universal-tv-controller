@@ -11,6 +11,24 @@ permissions:
   contents: read
 
 jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: dotnet build src/Web/TvRemote.Web.csproj -c Release
+      - run: node --check src/Web/wwwroot/app.js
+      # Fixed emulator TCP ports; keep the suites sequential.
+      - run: dotnet run --project tests/GoogleTvProtocol/GoogleTvProtocol.csproj -c Release
+      - run: dotnet run --project tests/WebServices/WebServices.csproj -c Release
+      - run: dotnet run --project tests/WebIntegration/WebIntegration.csproj -c Release
+      - run: docker build -t universal-tv-controller-web:ci .
+
   windows:
     runs-on: windows-2025
     steps:

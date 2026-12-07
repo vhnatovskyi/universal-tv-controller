@@ -1,0 +1,17 @@
+﻿services:
+  tvremote:
+    build: .
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      TVREMOTE_ACCESS_TOKEN: ${TVREMOTE_ACCESS_TOKEN:?Set a random access token in .env (at least 32 characters)}
+      ASPNETCORE_URLS: http://0.0.0.0:8080
+    volumes:
+      - tvremote-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+volumes:
+  tvremote-data:

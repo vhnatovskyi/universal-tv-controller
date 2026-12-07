@@ -31,3 +31,7 @@ dotnet build src/App/BraviaRemote.csproj -f net10.0-ios -t:Run -p:RuntimeIdentif
 1. Вкажи однакову тричастинну версію у `version.json` і `ApplicationDisplayVersion` проєкту MAUI. Збільш `ApplicationVersion` для iOS.
 2. Онови обидві мови в [нотатках до релізу](RELEASE-NOTES.md) і запусти збірку та перевірку інсталятора Windows.
 3. Запуш коміт у `main` і відповідний тег `vX.Y.Z`. GitHub Actions збере Windows ZIP та інсталятор, перевірить встановлення й опублікує обидва файли разом із `SHA256SUMS.txt`. CI також збирає версію для симулятора iOS. Для публікації збірки на фізичний iPhone потрібне окреме налаштування підпису.
+
+## Вебклієнт
+
+Браузерний пульт використовує той самий `src/Shared`, що й MAUI, але окремий ASP.NET Core процес та сховище pairing. Дивись [локальний запуск](WEB.uk.md), [архітектуру](ARCHITECTURE.uk.md) та [специфікацію](WEB-SPECIFICATION.uk.md). Linux Docker build не потребує MAUI workloads. Наявні команди Windows release не змінено.

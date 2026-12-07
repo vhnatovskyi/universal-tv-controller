@@ -4,6 +4,12 @@
 
 A .NET MAUI remote for Sony BRAVIA on Windows and iPhone, using Google TV pairing over your home network.
 
+## Self-hosted web remote (preview)
+
+The same repository now includes an ASP.NET Core web remote for phones and a Linux Docker image. Desktop and web share the Google TV protocol in `src/Shared`; Sony IP Control/REST/IRCC is not required. No phone app installation is needed.
+
+See the [web setup guide](docs/WEB.uk.md), [specification and roadmap](docs/WEB-SPECIFICATION.uk.md), and [validation results](docs/WEB-VALIDATION.uk.md). Existing Windows EXE/installer builds remain independent. Tagged releases also build a Docker image for GHCR; the workflow has not been published or run remotely yet.
+
 ## Install on Windows
 
 Download `UniversalTvController-Setup-X.Y.Z.exe` from [GitHub Releases](https://github.com/vhnatovskyi/universal-tv-controller/releases/latest). The installer adds the app to the Start menu and supports removal through Windows Settings. A portable ZIP is also available.

@@ -47,3 +47,7 @@ To release a version:
 1. Set the same three-part version in `version.json` and `ApplicationDisplayVersion` in the MAUI project. Increase `ApplicationVersion` for iOS.
 2. Update both languages in [RELEASE-NOTES.md](RELEASE-NOTES.md), then run the Windows build and installer check.
 3. Push to `main` and push the matching tag `vX.Y.Z`. GitHub Actions builds the Windows ZIP and setup executable, verifies installation, and publishes both with `SHA256SUMS.txt`. CI also builds the iOS simulator target. Publishing a signed iPhone build requires separate signing credentials.
+
+## Web client
+
+The browser client shares `src/Shared` with MAUI and runs in a separate ASP.NET Core process. See [local web setup](WEB.uk.md), [architecture](ARCHITECTURE.uk.md), and [web specification](WEB-SPECIFICATION.uk.md). Its Linux Docker build does not require MAUI workloads. Existing Windows release commands are unchanged.

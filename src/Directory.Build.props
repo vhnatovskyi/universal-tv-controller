@@ -5,7 +5,7 @@
     <Product>Universal TV Controller</Product>
     <AssemblyTitle>Universal TV Controller</AssemblyTitle>
     <Copyright>Copyright © 2026 Vladyslav Hnatovskyi · vhnatovskyi@hotmail.com</Copyright>
-    <Description>Google TV remote for Windows and iPhone. GitHub: https://github.com/vhnatovskyi/universal-tv-controller | LinkedIn: https://www.linkedin.com/in/vladyslav-hnatovskyi/</Description>
+    <Description>Google TV remote for Windows, iPhone and self-hosted web browsers. GitHub: https://github.com/vhnatovskyi/universal-tv-controller | LinkedIn: https://www.linkedin.com/in/vladyslav-hnatovskyi/</Description>
     <RepositoryUrl>https://github.com/vhnatovskyi/universal-tv-controller</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageProjectUrl>https://github.com/vhnatovskyi/universal-tv-controller</PackageProjectUrl>
