@@ -3,6 +3,24 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <DefaultItemExcludes>$(DefaultItemExcludes);ClientApp/node_modules/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="../Shared/BraviaRemote.Shared.csproj" /></ItemGroup>
+  <ItemGroup>
+    <Content Remove="ClientApp/**" />
+    <FrontendSource Include="ClientApp/src/**;ClientApp/index.html;ClientApp/vite.config.ts;ClientApp/tsconfig.json;ClientApp/package.json;ClientApp/package-lock.json" />
+  </ItemGroup>
+  <Target Name="RestoreFrontend" Condition="'$(SkipFrontendBuild)' != 'true'"
+          Inputs="ClientApp/package.json;ClientApp/package-lock.json" Outputs="ClientApp/node_modules/.package-lock.json">
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)/ClientApp" Command="npm ci --no-audit --no-fund" />
+  </Target>
+  <Target Name="BuildFrontend" BeforeTargets="PrepareForBuild" DependsOnTargets="RestoreFrontend"
+          Condition="'$(SkipFrontendBuild)' != 'true'" Inputs="@(FrontendSource)" Outputs="wwwroot/index.html">
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)/ClientApp" Command="npm run build" />
+  </Target>
+  <Target Name="IncludeFrontendAssets" BeforeTargets="AssignTargetPaths" DependsOnTargets="BuildFrontend">
+    <ItemGroup>
+      <Content Include="wwwroot/**" Exclude="@(Content)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>

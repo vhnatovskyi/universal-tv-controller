@@ -3,3 +3,5 @@
 **/obj
 .env
 data
+**/node_modules
+src/Web/wwwroot

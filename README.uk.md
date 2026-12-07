@@ -4,7 +4,7 @@
 
 ## Локальна вебверсія (preview)
 
-У цьому ж репозиторії є ASP.NET Core вебпульт для браузера телефона та Linux Docker-образ. Desktop і вебверсія використовують одну бібліотеку протоколу `src/Shared`; Sony IP Control/REST/IRCC не потрібен. Встановлювати застосунок на телефон не потрібно.
+У цьому ж репозиторії є ASP.NET Core вебпульт із Vue + Quasar UI та окремими сторінками, а також Linux Docker-образ. Desktop і вебверсія використовують одну бібліотеку протоколу `src/Shared`; Sony IP Control/REST/IRCC не потрібен. Встановлювати застосунок на телефон не потрібно. [Екрани та frontend-розробка](docs/WEB-UI.uk.md).
 
 Дивись [запуск вебверсії](docs/WEB.uk.md), [специфікацію й план](docs/WEB-SPECIFICATION.uk.md) та [результати перевірок](docs/WEB-VALIDATION.uk.md). Windows EXE/інсталятор збираються незалежно. Для тегованих релізів Docker workflow публікує образ у registry, налаштований у GitHub Environment `Production`; публікація контейнерного релізу ще не запускалася.
 

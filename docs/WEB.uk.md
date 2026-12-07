@@ -9,6 +9,7 @@ Sony IP Control може залишатися вимкненим: викорис
 - [Специфікація й roadmap](WEB-SPECIFICATION.uk.md)
 - [Архітектурне рішення: один репозиторій, два артефакти](ARCHITECTURE.uk.md)
 - [Перевірки й обмеження](WEB-VALIDATION.uk.md)
+- [Сторінки Vue/Quasar і frontend-розробка](WEB-UI.uk.md)
 
 ## ThinkCentre: Linux + Docker Compose
 
@@ -30,7 +31,7 @@ HTTP у preview не шифрує ключ і текст між телефоно
 
 ## Що реалізовано
 
-- Адаптивний український UI, доступ спільним ключем, вибір кількох ТВ.
+- Адаптивний український Vue + Quasar UI зі сторінковим роутингом: окремі екрани входу, списку ТВ, пошуку, pairing, пульта, застосунків, тексту, гучності, живлення й профілю.
 - mDNS discovery, ручний IPv4 RFC1918, спарювання кодом; 2 хв на введення, cancel і завершення при shutdown.
 - Профілі та сертифікати у persistent volume; редагування назви/IP/MAC без втрати pairing.
 - D-pad, OK, Home, Back, input, settings, power toggle та явне on/off.
@@ -55,7 +56,7 @@ docker compose up -d --build
 
 ## Розробка та перевірки
 
-Потрібен .NET SDK 10 або сумісний новіший. Для Web не потрібні MAUI workloads. Dockerfile копіює лише Web, Shared та спільні build properties; desktop не потрапляє у runtime-образ.
+Потрібні .NET SDK з кореневого global.json та Node 24 для frontend-збірки (або Docker, який містить обидва build stages). Для Web не потрібні MAUI workloads. ASP.NET build/publish автоматично збирає Vue/Quasar assets. У runtime-образі немає Node, frontend sources чи desktop. Подробиці та карта маршрутів — у [WEB-UI](WEB-UI.uk.md).
 
 ```powershell
 $keyBytes = New-Object byte[] 32
@@ -75,7 +76,8 @@ dotnet build src/Web/TvRemote.Web.csproj -c Release
 dotnet run --project tests/GoogleTvProtocol/GoogleTvProtocol.csproj -c Release
 dotnet run --project tests/WebServices/WebServices.csproj -c Release
 dotnet run --project tests/WebIntegration/WebIntegration.csproj -c Release
-node --check src/Web/wwwroot/app.js
+npm test --prefix src/Web/ClientApp
+npm run build --prefix src/Web/ClientApp
 # Для запущеного сервера, з його TVREMOTE_ACCESS_TOKEN:
 ./scripts/Test-Web.ps1 -BaseUrl http://localhost:8080
 ```

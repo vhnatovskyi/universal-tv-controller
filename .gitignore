@@ -16,3 +16,7 @@ obj/
 
 # Server pairing credentials and local state
 /data/
+
+# Vue / Quasar build output
+node_modules/
+/src/Web/wwwroot/

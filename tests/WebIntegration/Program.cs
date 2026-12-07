@@ -33,6 +33,18 @@ HttpClient? http = null;
 try
 {
     await StartWebAsync();
+    // Real browser-history routes must work on reload, while API typos stay JSON 404s.
+    using (var page = await http!.GetAsync("/tvs/00000000-0000-0000-0000-000000000001/remote", token))
+    {
+        var html = await page.Content.ReadAsStringAsync(token);
+        if (page.StatusCode != HttpStatusCode.OK || page.Content.Headers.ContentType?.MediaType != "text/html" || !html.Contains("type=\"module\""))
+            throw new Exception("Vue browser-history fallback not served.");
+        var asset = System.Text.RegularExpressions.Regex.Match(html, "src=\"(?<path>/assets/[^\"]+\\.js)\"");
+        if (!asset.Success) throw new Exception("Built frontend module missing.");
+        using var module = await http.GetAsync(asset.Groups["path"].Value, token);
+        if (module.StatusCode != HttpStatusCode.OK) throw new Exception("Frontend module not published.");
+    }
+    await CallAsync(HttpMethod.Get, "/api/does-not-exist", expected: 404);
     // Exercise cancellation before any credentials can be persisted.
     var cancelCode = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
     var cancelledPeer = ServePairingAsync(cancelCode, success: false);

@@ -31,13 +31,13 @@ flowchart LR
     Web --> Volume[(Docker volume · профілі та сертифікати)]
 ```
 
-Один origin для UI/API, без CORS. ASP.NET Core Minimal API, статичні HTML/CSS/JS без frontend build chain. Один контейнер, один процес, один екземпляр сервера на volume. JSON-файл з атомарною заміною достатній для кількох домашніх ТВ; SQLite не потрібен до появи складніших сценаріїв. MAUI runtime в образі немає. Web та MAUI посилаються на одну Shared-бібліотеку. Docker збирає лише Web та Shared, не desktop.
+Один origin для UI/API, без CORS. ASP.NET Core Minimal API + Vue 3/Quasar 2 SPA, TypeScript і Vue Router browser history. Vite збирає локальні assets у wwwroot; Node потрібен лише під час build, не в runtime. Один контейнер, один процес, один екземпляр сервера на volume. JSON-файл з атомарною заміною достатній для кількох домашніх ТВ. MAUI runtime в образі немає. Web та MAUI посилаються на одну Shared-бібліотеку, UI-код не змішується. Карта окремих екранів і frontend architecture — [WEB-UI](WEB-UI.uk.md).
 
 ## 4. Сценарії та стан реалізації
 
 | Сценарій | Початковий стан |
 | --- | --- |
-| Вхід спільним ключем сервера | Реалізовано; ключ і вибраний ТВ у sessionStorage вкладки |
+| Вхід спільним ключем сервера | Реалізовано; ключ, вибраний ТВ і несекретний контекст незавершеного pairing у sessionStorage вкладки |
 | Пошук Google TV | Перенесено mDNS; реальна LAN потребує перевірки |
 | Додавання вручну | Реалізовано приватні IPv4 RFC1918; DNS/IPv6 не підтримуються |
 | Спарювання | Реалізовано start → code → збереження; cancel, expiry, повтор після помилки |

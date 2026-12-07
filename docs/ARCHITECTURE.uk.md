@@ -6,7 +6,9 @@
 src/
   Shared/  Google TV wire, pairing, TLS, discovery, control, apps, volume, wake
   App/     MAUI UI + desktop/iOS platform integration
-  Web/     ASP.NET Core API + mobile browser UI + server profile store
+  Web/     ASP.NET Core API + server profile store
+    ClientApp/  Vue 3 / Quasar / TypeScript / Vue Router
+    wwwroot/    generated Vite output, not tracked
 tests/
   GoogleTvProtocol/  protocol regressions (both clients)
   ReleaseInstaller/  desktop updater regressions
@@ -37,6 +39,8 @@ Container job використовує GitHub Environment `Production`: variable
 Тег версії спільний. CI Windows/iOS збережений; Linux web job доданий незалежно, без MAUI workloads. Container release job і Windows publish job можуть завершитися незалежно: це **не атомарна публікація** всіх артефактів. При помилці одного job слід повторити саме його, перевіривши фактичні артефакти. Подальше поліпшення — gate перед спільним оприлюдненням релізу, якщо потрібна сувора атомарність.
 
 Витрати monorepo: більша загальна CI-матриця й спільний versioning. Це прийнятно для одного домашнього контролера; path filters можна додати пізніше. Виносити Shared у окремий пакет доцільно лише при незалежних release cycles або зовнішніх споживачах.
+
+Frontend build ізольований від MAUI: Node/Vite → готові assets → .NET publish. CI перевіряє Vitest, production build і Playwright navigation проти Docker image. ASP.NET обробляє reload вкладених URL через SPA fallback, але не перетворює API 404 на HTML. [Екрани та локальна розробка](WEB-UI.uk.md).
 
 ## Походження стартового прототипу
 

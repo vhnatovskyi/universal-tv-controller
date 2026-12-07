@@ -19,7 +19,10 @@ function Assert-Status($Path, $Method, $Expected, $Body, $RequestHeaders) {
 }
 $null = Assert-Status '/healthz' 'GET' 200 $null @{}
 $page = Assert-Status '/' 'GET' 200 $null @{}
-if ($page.Content -notmatch 'app.js') { throw 'UI not served.' }
+if ($page.Content -notmatch '/assets/[^"\s]+\.js') { throw 'Built Vue UI not served. Run the frontend build.' }
+$route = Assert-Status '/tvs/00000000-0000-0000-0000-000000000001/remote' 'GET' 200 $null @{}
+if ($route.Content -notmatch 'id="app"') { throw 'SPA history fallback not served.' }
+$null = Assert-Status '/api/does-not-exist' 'GET' 404 $null $headers
 $null = Assert-Status '/api/tvs' 'GET' 401 $null @{}
 $null = Assert-Status '/api/tvs' 'GET' 401 $null @{ 'X-Remote-Token' = 'incorrect' }
 $profiles = Assert-Status '/api/tvs' 'GET' 200 $null $headers

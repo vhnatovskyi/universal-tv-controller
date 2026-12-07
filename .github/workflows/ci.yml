@@ -21,13 +21,31 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci --prefix src/Web/ClientApp
+      - run: npm test --prefix src/Web/ClientApp
       - run: dotnet build src/Web/TvRemote.Web.csproj -c Release
-      - run: node --check src/Web/wwwroot/app.js
       # Fixed emulator TCP ports; keep the suites sequential.
       - run: dotnet run --project tests/GoogleTvProtocol/GoogleTvProtocol.csproj -c Release
       - run: dotnet run --project tests/WebServices/WebServices.csproj -c Release
       - run: dotnet run --project tests/WebIntegration/WebIntegration.csproj -c Release
       - run: docker build -t universal-tv-controller-web:ci .
+      - name: Install browser for UI navigation tests
+        run: npx playwright install --with-deps chromium
+        working-directory: src/Web/ClientApp
+      - name: Start isolated UI test server
+        run: |
+          docker run -d --name tvremote-ui-tests -p 127.0.0.1:18080:8080 -e TVREMOTE_ACCESS_TOKEN=ci-browser-only-not-a-real-user-credential universal-tv-controller-web:ci
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18080/healthz; then exit 0; fi
+            sleep 1
+          done
+          docker logs tvremote-ui-tests
+          exit 1
+      - name: Test routed mobile and desktop UI
+        run: npm run test:e2e --prefix src/Web/ClientApp
+      - name: Stop UI test server
+        if: always()
+        run: docker rm -f tvremote-ui-tests || true
 
   windows:
     runs-on: windows-2025

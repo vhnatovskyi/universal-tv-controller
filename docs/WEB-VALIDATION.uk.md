@@ -1,4 +1,4 @@
-﻿# Перевірки вебверсії у спільному репозиторії
+# Перевірки вебверсії у спільному репозиторії
 
 Дата: 2026-12-07. Джерело: гілка `feature/lan-web-controller` основного репозиторію, ізольований worktree. Windows хост: .NET SDK 11 з target net10.0 та MAUI Windows; Linux перевірки: .NET SDK/runtime 10 у Docker Desktop Linux engine. Це не цільовий ThinkCentre.
 
@@ -40,7 +40,7 @@ dotnet run --project tests/GoogleTvProtocol/GoogleTvProtocol.csproj -c Release
 dotnet run --project tests/WebServices/WebServices.csproj -c Release
 dotnet run --project tests/WebIntegration/WebIntegration.csproj -c Release
 dotnet run --project tests/ReleaseInstaller/ReleaseInstaller.csproj -c Release
-node --check src/Web/wwwroot/app.js
+npm run build --prefix src/Web/ClientApp
 docker build --target tests -t universal-tv-controller:web-tests .
 docker build -t universal-tv-controller:web-dev .
 # Для запущеного сервера з його TVREMOTE_ACCESS_TOKEN:
@@ -54,3 +54,29 @@ Portable build не потребує Inno Setup: `./scripts/Build-Release.ps1 -S
 ## Оновлення registry
 
 Release container job підключено до GitHub Environment `Production`, `REGISTRY_HOST=registry.hoo-ly.com`, з environment secrets `REGISTRY_USERNAME` і `REGISTRY_PASSWORD`. Наявність імен секретів і значення host перевірено через GitHub API; значення секретів не читалися. YAML та формування image name перевіряються локально; реальна авторизація й push перевіряться під час тегованого релізу. Жодних вимкнень TLS або змін environment protection rules не додано.
+
+## Оновлення Vue + Quasar UI
+
+Початкові перевірки таблиці вище стосуються попереднього статичного UI. Актуальний frontend тепер у ClientApp, генерований wwwroot не комітиться.
+
+- PASS: 29 Vitest перевірок auth/transport, timeout/cancellation, IP/MAC/name validation на Windows і Linux Node build stage.
+- PASS: vue-tsc strict typecheck та Vite production build.
+- PASS: 7 Playwright сценаріїв у встановленому Edge: login/guards/logout, empty state, окремі маршрути, deep-link reload, D-pad/app commands, текст і помилки, точна гучність, power page, profile edit/delete confirmation, discovery/pairing success/cancel/reload.
+- PASS: адаптивність 320/390 px та desktop 1440 px; основні кнопки пульта вище нижньої навігації, без горизонтального overflow; локальний font іконок завантажується. Знімок мобільного пульта оглянуто після завершення анімації.
+- PASS: Docker production image з Node build stage; Node і frontend source не потрібні у runtime.
+- PASS: .NET protocol/service/HTTP+TLS integration suites у Linux; integration suite також перевіряє SPA history fallback, наявність реального module asset та JSON 404 для помилкового API URL.
+- PASS: HTTP smoke нового Vue runtime, включно з прямим відкриттям вкладеного маршруту.
+
+Playwright використовує синтетичні API-відповіді та не надсилає команд на справжній ТВ. Browser navigation не замінює physical TV acceptance. Перевірка справжнього TLS протоколу виконується окремо .NET емулятором. Серверні API та Shared протокол під час UI-перенесення не переписувалися.
+
+Команди актуального frontend:
+
+```sh
+npm ci --prefix src/Web/ClientApp
+npm test --prefix src/Web/ClientApp
+npm run build --prefix src/Web/ClientApp
+# Для ізольованого runtime на 18080:
+npm run test:e2e --prefix src/Web/ClientApp
+```
+
+У CI Playwright отримує Chromium, runtime збирається з production Dockerfile, test container видаляється через always() cleanup. Ці нові CI steps підготовлено локально; результат віддаленого запуску слід дивитися в PR.

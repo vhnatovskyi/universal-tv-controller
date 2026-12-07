@@ -31,7 +31,8 @@ public static class WebServer
         {
             context.Response.Headers["X-Content-Type-Options"] = "nosniff";
             context.Response.Headers["Referrer-Policy"] = "no-referrer";
-            context.Response.Headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+            // Quasar uses inline styles for component layout; scripts and assets remain local-only.
+            context.Response.Headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
             if (context.Request.Path.StartsWithSegments("/api"))
             {
                 context.Response.Headers.CacheControl = "no-store";
@@ -102,6 +103,9 @@ public static class WebServer
             _ = store.Get(id);
             return operations.RunAsync(id, () => transport.CommandAsync(store.Get(id), request, context.RequestAborted));
         });
+        // Browser-history routes return the SPA shell, never an HTML fallback for an API typo.
+        app.Map("/api/{**path}", () => Results.NotFound(new { error = "API маршрут не знайдено." }));
+        app.MapFallbackToFile("index.html");
         return app;
     }
 }
