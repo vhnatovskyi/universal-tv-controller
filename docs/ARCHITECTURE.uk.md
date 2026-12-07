@@ -32,6 +32,8 @@ compose.yaml        LAN deployment on ThinkCentre
 | Web | Docker multi-stage ASP.NET Core | Linux amd64 image, persistent volume окремо |
 | iOS | Наявний MAUI build workflow | Поточний iOS процес; не змінено |
 
+Container job використовує GitHub Environment `Production`: variable `REGISTRY_HOST` та secrets `REGISTRY_USERNAME` / `REGISTRY_PASSWORD`. Образ публікується в `<REGISTRY_HOST>/<owner>/<repository>` з тегом версії і `latest`, не в GHCR. Windows job не залежить від registry credentials.
+
 Тег версії спільний. CI Windows/iOS збережений; Linux web job доданий незалежно, без MAUI workloads. Container release job і Windows publish job можуть завершитися незалежно: це **не атомарна публікація** всіх артефактів. При помилці одного job слід повторити саме його, перевіривши фактичні артефакти. Подальше поліпшення — gate перед спільним оприлюдненням релізу, якщо потрібна сувора атомарність.
 
 Витрати monorepo: більша загальна CI-матриця й спільний versioning. Це прийнятно для одного домашнього контролера; path filters можна додати пізніше. Виносити Shared у окремий пакет доцільно лише при незалежних release cycles або зовнішніх споживачах.

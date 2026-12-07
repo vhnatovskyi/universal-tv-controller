@@ -8,7 +8,7 @@ A .NET MAUI remote for Sony BRAVIA on Windows and iPhone, using Google TV pairin
 
 The same repository now includes an ASP.NET Core web remote for phones and a Linux Docker image. Desktop and web share the Google TV protocol in `src/Shared`; Sony IP Control/REST/IRCC is not required. No phone app installation is needed.
 
-See the [web setup guide](docs/WEB.uk.md), [specification and roadmap](docs/WEB-SPECIFICATION.uk.md), and [validation results](docs/WEB-VALIDATION.uk.md). Existing Windows EXE/installer builds remain independent. Tagged releases also build a Docker image for GHCR; the workflow has not been published or run remotely yet.
+See the [web setup guide](docs/WEB.uk.md), [specification and roadmap](docs/WEB-SPECIFICATION.uk.md), and [validation results](docs/WEB-VALIDATION.uk.md). Existing Windows EXE/installer builds remain independent. Tagged releases publish a Docker image to the registry configured in the GitHub `Production` environment; container release publication has not been run yet.
 
 ## Install on Windows
 

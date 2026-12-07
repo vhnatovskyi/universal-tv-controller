@@ -49,4 +49,8 @@ docker build -t universal-tv-controller:web-dev .
 
 Portable build не потребує Inno Setup: `./scripts/Build-Release.ps1 -SkipInstaller`. Повторна збірка тієї самої версії у непорожній dist навмисно відхиляється скриптом; використовуй іншу OutputDirectory.
 
-[Критерії приймання на обладнанні](WEB-SPECIFICATION.uk.md#10-критерії-приймання-mvp-на-обладнанні) залишаються невідміченими. Ні емулятор, ні збірка не доводять доступність Google TV у конкретній домашній мережі. Релізні workflow підготовлено, але push, tag, EXE installer publication і GHCR push не виконувались.
+[Критерії приймання на обладнанні](WEB-SPECIFICATION.uk.md#10-критерії-приймання-mvp-на-обладнанні) залишаються невідміченими. Ні емулятор, ні збірка не доводять доступність Google TV у конкретній домашній мережі. Початкові локальні перевірки виконано до створення PR. Гілку надалі опубліковано для PR; релізний tag, EXE installer publication і registry push у цьому завданні не виконувались.
+
+## Оновлення registry
+
+Release container job підключено до GitHub Environment `Production`, `REGISTRY_HOST=registry.hoo-ly.com`, з environment secrets `REGISTRY_USERNAME` і `REGISTRY_PASSWORD`. Наявність імен секретів і значення host перевірено через GitHub API; значення секретів не читалися. YAML та формування image name перевіряються локально; реальна авторизація й push перевіряться під час тегованого релізу. Жодних вимкнень TLS або змін environment protection rules не додано.

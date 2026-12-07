@@ -91,6 +91,14 @@ docker build -t universal-tv-controller:web-dev .
 
 ## Артефакти одного релізу
 
-Наявний Windows release workflow зберігає EXE installer/portable ZIP/checksums. Новий незалежний container job того самого тега `vX.Y.Z` перевіряє версію, запускає Linux-тести та публікує `ghcr.io/vhnatovskyi/universal-tv-controller:vX.Y.Z` і `:latest`. Для контрольованого оновлення краще фіксувати версію. Для приватного GHCR потрібен `docker login ghcr.io` з правом читання пакета.
+Наявний Windows release workflow зберігає EXE installer/portable ZIP/checksums. Незалежний container job того самого тега `vX.Y.Z` використовує GitHub Environment **Production**, перевіряє версію, запускає Linux-тести та публікує `<REGISTRY_HOST>/<owner>/<repository>:vX.Y.Z` і `:latest`. Назва owner/repository приводиться до нижнього регістру. Для контрольованого оновлення краще фіксувати версію.
 
-Це опис підготовленого workflow, **не твердження про вже опублікований image**. Інтеграцію збережено локальним комітом в основному репозиторії. Push, тегів та віддаленої публікації не виконано. Локальний Compose за замовчуванням збирає з вихідного коду.
+Налаштування **Settings → Environments → Production**:
+
+- Variable `REGISTRY_HOST`: `registry.hoo-ly.com` (без `https://` і без шляху; порт можна вказати).
+- Secrets `REGISTRY_USERNAME`, `REGISTRY_PASSWORD`: облікові дані з правом push до registry. Workflow не використовує GitHub token для входу в цей registry.
+- За наявності required reviewers або обмежень tags/branches у Production job чекатиме схвалення або відповідного тега. Налаштування захисту workflow не змінює.
+
+З поточною конфігурацією образи: `registry.hoo-ly.com/vhnatovskyi/universal-tv-controller:vX.Y.Z` і `:latest`. Для завантаження приватного образу на ThinkCentre виконай `docker login registry.hoo-ly.com` з обліковими даними читача. Для використання готового образу заміни `build: .` у Compose на `image: registry.hoo-ly.com/vhnatovskyi/universal-tv-controller:vX.Y.Z`, вказавши реальну опубліковану версію; решту LAN/volume/environment налаштувань збережи.
+
+Це опис підготовленого workflow, **не твердження про вже опублікований image**. Зміни опубліковано в гілці PR; релізний тег, публікацію образу та Windows-релізу в цьому завданні не запускали. Локальний Compose за замовчуванням збирає з вихідного коду.

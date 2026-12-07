@@ -6,7 +6,7 @@
 
 У цьому ж репозиторії є ASP.NET Core вебпульт для браузера телефона та Linux Docker-образ. Desktop і вебверсія використовують одну бібліотеку протоколу `src/Shared`; Sony IP Control/REST/IRCC не потрібен. Встановлювати застосунок на телефон не потрібно.
 
-Дивись [запуск вебверсії](docs/WEB.uk.md), [специфікацію й план](docs/WEB-SPECIFICATION.uk.md) та [результати перевірок](docs/WEB-VALIDATION.uk.md). Windows EXE/інсталятор збираються незалежно. Для тегованих релізів додано окремий Docker/GHCR workflow; віддалено він ще не запускався.
+Дивись [запуск вебверсії](docs/WEB.uk.md), [специфікацію й план](docs/WEB-SPECIFICATION.uk.md) та [результати перевірок](docs/WEB-VALIDATION.uk.md). Windows EXE/інсталятор збираються незалежно. Для тегованих релізів Docker workflow публікує образ у registry, налаштований у GitHub Environment `Production`; публікація контейнерного релізу ще не запускалася.
 
 Пульт .NET MAUI для Sony BRAVIA на Windows та iPhone. Використовує спарування Google TV у домашній мережі.
 
