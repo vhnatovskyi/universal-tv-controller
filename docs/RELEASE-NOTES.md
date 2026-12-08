@@ -1,3 +1,15 @@
+## Unreleased
+
+### English
+
+- Make the web remote and toolbar power buttons toggle TV power without opening another page. Show command failures and prevent repeated clicks while the command is pending.
+- Send POWER as a 100 ms press/release pair, including release after cancellation, while retaining state confirmation and never retrying a toggle. Protocol and HTTP/TLS regression tests cover the change; physical-TV compatibility still needs verification.
+
+### Українська
+
+- Кнопки живлення вебпульта й панелі керування перемикають живлення ТВ без переходу на іншу сторінку. Помилки відображаються, повторні натискання під час виконання блокуються.
+- POWER надсилається як натискання на 100 мс із відпусканням навіть після скасування; підтвердження стану збережено, повторного toggle немає. Зміну перевірено протокольними й HTTP/TLS-тестами; сумісність із фізичним ТВ ще потребує перевірки.
+
 ## Universal TV Controller v0.4.11
 
 ### English

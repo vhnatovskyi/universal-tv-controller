@@ -97,6 +97,17 @@ try
     var keyPeer = ServeRemoteAsync(certificate, expectedKey: 19);
     await CallAsync(HttpMethod.Post, $"/api/tvs/{id}/commands", new { action = "up" });
     await keyPeer.WaitAsync(token);
+    foreach (var action in new[] { "powerOff", "power" })
+    {
+        var powerPeer = ServeRemoteAsync(certificate, expectedKey: 26, reportedPower: false);
+        await CallAsync(HttpMethod.Post, $"/api/tvs/{id}/commands", new { action });
+        await powerPeer.WaitAsync(token);
+    }
+    var unconfirmedPeer = ServeRemoteAsync(certificate, expectedKey: 26);
+    var failure = await CallAsync(HttpMethod.Post, $"/api/tvs/{id}/commands", new { action = "powerOff" }, 502);
+    if (failure.GetProperty("error").GetString() != "ТВ не підтвердив стан живлення.")
+        throw new Exception("Missing power confirmation must not report success.");
+    await unconfirmedPeer.WaitAsync(token);
     // Changed TV certificate is never trusted just because the address matches.
     using var otherRsa = RSA.Create(2048);
     var otherRequest = new CertificateRequest("CN=Untrusted TV", otherRsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -277,7 +288,7 @@ async Task ServePairingAsync(TaskCompletionSource<string> code, bool success)
     if (!CryptographicOperations.FixedTimeEquals(secret, proof)) throw new Exception("Pairing proof mismatch.");
     await SendAsync(stream, Message(Number(1, 2), Number(2, 200), Bytes(41, [])), token);
 }
-async Task ServeRemoteAsync(X509Certificate2 server, uint? expectedKey)
+async Task ServeRemoteAsync(X509Certificate2 server, uint? expectedKey, bool? reportedPower = null)
 {
     try
     {
@@ -290,11 +301,24 @@ async Task ServeRemoteAsync(X509Certificate2 server, uint? expectedKey)
         await SendAsync(stream, Bytes(1, Number(1, 639)), token);
         var configure = ReadFields(await ReceiveAsync(stream, token));
         if (configure.Single().Number != 1) throw new Exception("Missing configure.");
+        var features = ReadFields(configure.Single().Data!).Single(f => f.Number == 1).Value;
+        if ((features & 16) == 0) throw new Exception("Missing Sony system-control feature.");
         await SendAsync(stream, Bytes(2, []), token);
         if (ReadFields(await ReceiveAsync(stream, token)).Single().Number != 2) throw new Exception("Missing activation.");
         await SendAsync(stream, Bytes(40, Number(1, 1)), token);
         var key = ReadFields(ReadFields(await ReceiveAsync(stream, token)).Single(f => f.Number == 10).Data!);
-        if (key.Single(f => f.Number == 1).Value != expectedKey || key.Single(f => f.Number == 2).Value != 3) throw new Exception("Wrong remote key.");
+        var direction = expectedKey == 26 ? 1u : 3u;
+        if (key.Single(f => f.Number == 1).Value != expectedKey || key.Single(f => f.Number == 2).Value != direction) throw new Exception("Wrong remote key.");
+        if (expectedKey == 26)
+        {
+            var up = ReadFields(ReadFields(await ReceiveAsync(stream, token)).Single(f => f.Number == 10).Data!);
+            if (up.Single(f => f.Number == 1).Value != 26 || up.Single(f => f.Number == 2).Value != 2)
+                throw new Exception("POWER was not released.");
+            if (reportedPower is { } on)
+                await SendAsync(stream, Bytes(40, Number(1, on ? 1u : 0u)), token);
+            if (await stream.ReadAsync(new byte[1], token) != 0)
+                throw new Exception("POWER must not be retried.");
+        }
     }
     catch (Exception error) when (expectedKey is null && error is AuthenticationException or IOException) { }
 }

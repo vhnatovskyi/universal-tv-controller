@@ -45,12 +45,13 @@ function launch(app: (typeof apps)[number]) {
     </section>
     <q-card flat class="surface remote-card">
       <q-btn
-        :to="`/tvs/${tv?.id}/power`"
         round
         flat
         icon="power_settings_new"
         aria-label="Живлення телевізора"
         class="power-shortcut card-power"
+        :loading="pending"
+        @click="press('power', 'Живлення телевізора')"
       />
       <div class="dpad q--avoid-card-border" aria-label="Навігація телевізора">
         <q-btn

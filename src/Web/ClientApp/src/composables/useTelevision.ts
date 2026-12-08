@@ -7,8 +7,9 @@ import {
   volumeRevision,
 } from "../stores/televisions";
 
-export function useTelevision() {
-  const context = inject<ComputedRef<Tv | undefined>>("television");
+export function useTelevision(television?: ComputedRef<Tv | undefined>) {
+  const context =
+    television ?? inject<ComputedRef<Tv | undefined>>("television");
   if (!context) throw new Error("Television context required");
   const tv = context;
   async function send(command: Command, signal?: AbortSignal, label?: string) {

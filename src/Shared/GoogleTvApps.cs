@@ -121,7 +121,22 @@ public static partial class GoogleTvApps
                 _ => throw new IOException("Unsupported remote key.")
             }
         };
-        await SendAsync(tls, Bytes(10, Message(Number(1, key), Number(2, 3))), token);
+        if (key == 26)
+        {
+            // Inject a complete physical press for system POWER handling. Never retry a toggle.
+            await SendAsync(tls, Bytes(10, Message(Number(1, key), Number(2, 1))), token);
+            try
+            {
+                await Task.Delay(100, token);
+            }
+            finally
+            {
+                using var release = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                await SendAsync(tls, Bytes(10, Message(Number(1, key), Number(2, 2))), release.Token);
+            }
+        }
+        else
+            await SendAsync(tls, Bytes(10, Message(Number(1, key), Number(2, 3))), token);
         if (key == 26)
         {
             var expectedPower = power ?? !screenOn;

@@ -3,6 +3,9 @@ import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { token, endSession, selectedTv } from "./stores/session";
 import { api } from "./api";
+import { useTelevision } from "./composables/useTelevision";
+import { useTask } from "./composables/useTask";
+import TaskError from "./components/TaskError.vue";
 import {
   clearTelevisions,
   clearPairing,
@@ -21,6 +24,13 @@ const activeTv = computed(() =>
   televisions.value.find((tv) => tv.id === tvId.value),
 );
 const feedback = computed(() => deviceFeedback.value[tvId.value]);
+const { send } = useTelevision(activeTv);
+const { pending: powerPending, error: powerError, run: runPower } = useTask();
+function togglePower() {
+  void runPower((signal) =>
+    send({ action: "power" }, signal, "Живлення телевізора"),
+  );
+}
 const tabs = [
   { path: "remote", icon: "gamepad", label: "Пульт" },
   { path: "apps", icon: "apps", label: "Застосунки" },
@@ -73,12 +83,14 @@ watch(token, (value) => {
           </div>
           <q-btn
             v-if="!route.path.endsWith('/remote')"
-            :to="`/tvs/${tvId}/power`"
             round
             flat
             icon="power_settings_new"
             aria-label="Живлення телевізора"
             class="power-shortcut"
+            :loading="powerPending"
+            :disable="!activeTv || !!feedback?.pending"
+            @click="togglePower"
           />
           <q-btn
             :to="`/tvs/${tvId}/volume`"
@@ -189,6 +201,7 @@ watch(token, (value) => {
       </div>
     </q-drawer>
     <q-page-container>
+      <TaskError :message="powerError" />
       <div
         :class="[
           'main-content',

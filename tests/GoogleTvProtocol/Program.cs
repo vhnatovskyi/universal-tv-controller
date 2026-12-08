@@ -30,12 +30,24 @@ listener.Start();
 var volumeCases = new (int Initial, int Target)[] { (10, 3), (0, 5), (100, 10), (5, 30), (0, 100), (3, 3), (100, 3) };
 using var holdCancellation = new CancellationTokenSource();
 using var settingsCancellation = new CancellationTokenSource();
+using var powerCancellation = new CancellationTokenSource();
 try
 {
     var server=Task.Run(async () =>
     {
         await ServeAsync(stream => ExpectSettingsAsync(stream));
         await ServeAsync(stream => ExpectSettingsAsync(stream, settingsCancellation));
+        await ServeAsync(async stream =>
+        {
+            var down = ReadFields(ReadFields(await ReceiveAsync(stream, token)).Single(f => f.Number == 10).Data!);
+            if (down.Single(f => f.Number == 1).Value != 26 || down.Single(f => f.Number == 2).Value != 1)
+                throw new Exception("POWER must start with key down");
+            powerCancellation.Cancel();
+            var up = ReadFields(ReadFields(await ReceiveAsync(stream, token)).Single(f => f.Number == 10).Data!);
+            if (up.Single(f => f.Number == 1).Value != 26 || up.Single(f => f.Number == 2).Value != 2)
+                throw new Exception("Cancelled POWER must still be released");
+            await ExpectNoKeyAsync(stream);
+        }, features: 51);
         await ServeAsync(stream => ExpectKeyAsync(stream, 26, reportedPower: false), screenOn: true, features: 51);
         await ServeAsync(stream => ExpectKeyAsync(stream, 26, reportedPower: true), screenOn: false, features: 51);
         await ServeAsync(ExpectNoKeyAsync, screenOn: true, features: 51);
@@ -104,6 +116,12 @@ try
         throw new Exception("Settings hold ignored cancellation");
     }
     catch (OperationCanceledException) when (settingsCancellation.IsCancellationRequested) { }
+    try
+    {
+        await GoogleTvApps.ControlAsync(IPAddress.Loopback, pairing, power: false, cancellation: powerCancellation.Token);
+        throw new Exception("POWER ignored cancellation");
+    }
+    catch (OperationCanceledException) when (powerCancellation.IsCancellationRequested) { }
     await GoogleTvApps.ControlAsync(IPAddress.Loopback, pairing, power: false);
     await GoogleTvApps.ControlAsync(IPAddress.Loopback, pairing, power: true);
     await GoogleTvApps.ControlAsync(IPAddress.Loopback, pairing, power: true);
@@ -180,8 +198,15 @@ async Task ExpectKeyAsync(SslStream stream, uint expected, bool? reportedPower =
 {
     var command = ReadFields(await ReceiveAsync(stream, token));
     var key = ReadFields(command.Single(f => f.Number == 10).Data!);
-    if (key.Single(f => f.Number == 1).Value != expected || key.Single(f => f.Number == 2).Value != 3)
-        throw new Exception($"Expected a short press of key {expected}");
+    var direction = expected == 26 ? 1u : 3u;
+    if (key.Single(f => f.Number == 1).Value != expected || key.Single(f => f.Number == 2).Value != direction)
+        throw new Exception($"Unexpected press of key {expected}");
+    if (expected == 26)
+    {
+        var up = ReadFields(ReadFields(await ReceiveAsync(stream, token)).Single(f => f.Number == 10).Data!);
+        if (up.Single(f => f.Number == 1).Value != expected || up.Single(f => f.Number == 2).Value != 2)
+            throw new Exception("POWER must be released");
+    }
     if (reportedPower is { } on)
         await SendAsync(stream, Bytes(40, Number(1, on ? 1u : 0u)), token);
 }

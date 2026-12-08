@@ -395,7 +395,7 @@ test("iPhone 15 usable Safari viewport has one device toolbar and no remote scro
   await expect(
     page
       .locator(".remote-card")
-      .getByRole("link", { name: "Живлення телевізора", exact: true }),
+      .getByRole("button", { name: "Живлення телевізора", exact: true }),
   ).toBeVisible();
   for (const size of [
     { width: 393, height: 659, top: 59, bottom: 34 },
@@ -454,7 +454,7 @@ test("iPhone 15 usable Safari viewport has one device toolbar and no remote scro
     expect(up!.y).toBeGreaterThanOrEqual(card!.y);
     expect(card!.y + card!.height).toBeLessThanOrEqual(controlGroup!.y);
     const power = await page
-      .getByRole("link", { name: "Живлення телевізора", exact: true })
+      .getByRole("button", { name: "Живлення телевізора", exact: true })
       .boundingBox();
     expect(power!.x + power!.width).toBeLessThanOrEqual(size.width);
     expect(
@@ -574,4 +574,52 @@ test("connected device displays a local QR and manual code; toolbar volume is re
     "Поточна гучність невідома",
   );
   await expect(volume).toContainText("—");
+});
+
+test("power shortcuts toggle once without leaving the current page and show failures", async ({
+  page,
+}) => {
+  const model = await backend(page);
+  await login(page);
+  await remote(page);
+  const power = page.getByRole("button", {
+    name: "Живлення телевізора",
+    exact: true,
+  });
+  await power.click();
+  await expect
+    .poll(() => model.commands.filter((c) => c.action === "power").length)
+    .toBe(1);
+  await expect(power).toBeEnabled();
+  await expect(page).toHaveURL(`${root}/remote`);
+  await page.goto(`${root}/apps`);
+  await power.click();
+  await expect
+    .poll(() => model.commands.filter((c) => c.action === "power").length)
+    .toBe(2);
+  await expect(power).toBeEnabled();
+  await expect(page).toHaveURL(`${root}/apps`);
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let requests = 0;
+  await page.route("**/api/tvs/*/commands", async (route, request) => {
+    if (request.postDataJSON().action !== "power") return route.fallback();
+    requests++;
+    await waiting;
+    await route.fulfill({
+      status: 502,
+      json: { error: "ТВ не підтвердив стан живлення." },
+    });
+  });
+  await power.click();
+  await expect(power).toBeDisabled();
+  expect(requests).toBe(1);
+  release();
+  await expect(page.getByRole("alert")).toContainText(
+    "ТВ не підтвердив стан живлення.",
+  );
+  await expect(power).toBeEnabled();
+  await expect(page).toHaveURL(`${root}/apps`);
 });
