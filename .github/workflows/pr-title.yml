@@ -1,0 +1,32 @@
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  conventional-title:
+    name: Conventional Commits title
+    runs-on: ubuntu-latest
+    steps:
+      # No checkout, secrets, or PR-controlled text interpolated into executable code.
+      - name: Validate pull request title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import sys
+
+          title = os.environ['PR_TITLE']
+          pattern = r'(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9][a-z0-9._/-]*\))?!?: \S(?:[^\r\n]*\S)?'
+          if re.fullmatch(pattern, title) is None:
+              print('::error::PR title must use Conventional Commits: feat(web): Add QR access, fix(ui): Align controls, or ci: Publish Docker images. An area-only prefix such as web: is not valid.')
+              sys.exit(1)
+          print('PASS: Conventional Commits PR title.')
+          PY
