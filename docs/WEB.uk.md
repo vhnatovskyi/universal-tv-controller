@@ -66,6 +66,8 @@ Deploy не запускається з pull requests або інших гіло
 Параметр `tag` — `latest`, `sha-xxxxxxxxxxxx` або опублікований `vX.Y.Z`.
 Попередній опублікований тег можна використати для ручного повернення версії.
 Автоматичний deploy отримує digest саме від CI, а не mutable `latest`.
+Виклик reusable workflow з CI має містити `secrets: inherit`, інакше секрети
+Environment `WebUI` можуть надходити порожніми, хоча ручний deploy працює.
 
 Використовуються [Compose overlay](../compose.webui.yaml) і
 [deployment script](../scripts/Deploy-WebUI.sh) зі стабільним project name

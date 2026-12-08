@@ -107,6 +107,8 @@ jobs:
     name: Deploy WebUI
     needs: container
     uses: ./.github/workflows/deploy-webui.yml
+    # Required for WebUI environment secrets to resolve in the reusable workflow.
+    secrets: inherit
     with:
       image: ${{ needs.container.outputs.image }}
 
