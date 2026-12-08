@@ -325,3 +325,89 @@ test("successful TV code pairing enters the new remote without cancelling it", a
   ).toBeVisible();
   expect(model.cancelled).toBe(0);
 });
+
+test("iPhone 15 usable Safari viewport has one device toolbar and no remote scrolling", async ({
+  page,
+}) => {
+  await backend(page);
+  await login(page);
+  await remote(page);
+  await expect(
+    page.getByRole("heading", { name: "Вітальня", exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByRole("link", { name: "Домашній пульт — головна" }),
+  ).toHaveCount(0);
+  await expect(
+    page
+      .locator(".app-header")
+      .getByRole("link", { name: "До моїх телевізорів", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator(".remote-card")
+      .getByRole("link", { name: "Живлення телевізора", exact: true }),
+  ).toBeVisible();
+  for (const size of [
+    { width: 393, height: 659, top: 59, bottom: 34 },
+    { width: 393, height: 724, top: 0, bottom: 34 },
+    { width: 393, height: 600, top: 0, bottom: 34 },
+    { width: 320, height: 600, top: 0, bottom: 0 },
+  ]) {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.evaluate(({ top, bottom }) => {
+      document.documentElement.style.setProperty("--app-safe-top", `${top}px`);
+      document.documentElement.style.setProperty(
+        "--app-safe-bottom",
+        `${bottom}px`,
+      );
+    }, size);
+    await expect
+      .poll(() =>
+        page.evaluate(() => ({
+          horizontal: document.documentElement.scrollWidth > innerWidth,
+          vertical: document.documentElement.scrollHeight > innerHeight + 1,
+        })),
+      )
+      .toEqual({ horizontal: false, vertical: false });
+    const footer = await page
+      .getByRole("navigation", { name: "Керування телевізором" })
+      .boundingBox();
+    const lastControl = await page
+      .getByRole("button", { name: "Опції ТВ", exact: true })
+      .boundingBox();
+    expect(lastControl!.y + lastControl!.height).toBeLessThanOrEqual(footer!.y);
+    // The whole control panel sits at the bottom, not only the directional pad.
+    const controlGroup = await page.locator(".remote-more").boundingBox();
+    expect(
+      footer!.y - controlGroup!.y - controlGroup!.height,
+    ).toBeLessThanOrEqual(12);
+    const card = await page.locator(".remote-card").boundingBox();
+    const up = await page
+      .getByRole("button", { name: "Вгору", exact: true })
+      .boundingBox();
+    expect(up!.y).toBeGreaterThanOrEqual(card!.y);
+    expect(card!.y + card!.height).toBeLessThanOrEqual(controlGroup!.y);
+    const power = await page
+      .getByRole("link", { name: "Живлення телевізора", exact: true })
+      .boundingBox();
+    expect(power!.x + power!.width).toBeLessThanOrEqual(size.width);
+    expect(
+      (await page
+        .getByRole("button", { name: "Вгору", exact: true })
+        .boundingBox())!.height,
+    ).toBeGreaterThanOrEqual(44);
+  }
+  await page.setViewportSize({ width: 393, height: 659 });
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--app-safe-top", "59px");
+    document.documentElement.style.setProperty("--app-safe-bottom", "34px");
+  });
+  await page.screenshot({
+    path: fileURLToPath(
+      new URL("../../../../outputs/iphone15-compact.png", import.meta.url),
+    ),
+    fullPage: true,
+    animations: "disabled",
+  });
+});

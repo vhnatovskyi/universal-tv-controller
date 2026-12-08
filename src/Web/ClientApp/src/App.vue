@@ -2,7 +2,12 @@
 import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { token, endSession, selectedTv } from "./stores/session";
-import { clearTelevisions, clearPairing } from "./stores/televisions";
+import {
+  clearTelevisions,
+  clearPairing,
+  televisions,
+  deviceFeedback,
+} from "./stores/televisions";
 
 const route = useRoute();
 const router = useRouter();
@@ -10,6 +15,10 @@ const isLogin = computed(() => route.path === "/login");
 const tvId = computed(() =>
   typeof route.params.id === "string" ? route.params.id : "",
 );
+const activeTv = computed(() =>
+  televisions.value.find((tv) => tv.id === tvId.value),
+);
+const feedback = computed(() => deviceFeedback.value[tvId.value]);
 const tabs = [
   { path: "remote", icon: "gamepad", label: "Пульт" },
   { path: "apps", icon: "apps", label: "Застосунки" },
@@ -32,26 +41,62 @@ watch(token, (value) => {
   <q-layout view="lHh Lpr lFf" class="app-layout">
     <q-header class="app-header">
       <q-toolbar class="app-toolbar">
-        <router-link
-          :to="token ? '/tvs' : '/login'"
-          class="brand"
-          aria-label="Домашній пульт — головна"
-        >
-          <span class="brand-mark"
-            ><q-icon name="settings_remote" size="24px" /></span
-          ><span>домашній<span class="brand-light">пульт</span></span>
-        </router-link>
-        <q-space />
-        <span class="lan-badge"><span /> локальна мережа</span>
-        <q-btn
-          v-if="token"
-          flat
-          round
-          icon="logout"
-          aria-label="Вийти"
-          class="logout-button"
-          @click="logout"
-        />
+        <template v-if="tvId && token">
+          <q-btn
+            to="/tvs"
+            flat
+            round
+            icon="arrow_back"
+            aria-label="До моїх телевізорів"
+            class="device-back"
+          />
+          <div class="toolbar-device">
+            <h1>{{ activeTv?.name ?? "Телевізор" }}</h1>
+            <p
+              role="status"
+              :class="[
+                'toolbar-status',
+                { pending: feedback?.pending, failed: feedback?.failed },
+              ]"
+            >
+              <span />{{
+                feedback?.text ??
+                (activeTv ? "Спаровано · Google TV" : "Завантажуємо…")
+              }}
+            </p>
+          </div>
+          <q-btn
+            v-if="!route.path.endsWith('/remote')"
+            :to="`/tvs/${tvId}/power`"
+            round
+            flat
+            icon="power_settings_new"
+            aria-label="Живлення телевізора"
+            class="power-shortcut"
+          />
+        </template>
+        <template v-else>
+          <router-link
+            :to="token ? '/tvs' : '/login'"
+            class="brand"
+            aria-label="Домашній пульт — головна"
+          >
+            <span class="brand-mark"
+              ><q-icon name="settings_remote" size="24px" /></span
+            ><span>домашній<span class="brand-light">пульт</span></span>
+          </router-link>
+          <q-space />
+          <span class="lan-badge"><span /> локальна мережа</span>
+          <q-btn
+            v-if="token"
+            flat
+            round
+            icon="logout"
+            aria-label="Вийти"
+            class="logout-button"
+            @click="logout"
+          />
+        </template>
       </q-toolbar>
     </q-header>
     <q-drawer
@@ -111,7 +156,15 @@ watch(token, (value) => {
       </div>
     </q-drawer>
     <q-page-container>
-      <div :class="['main-content', { 'login-content': isLogin }]">
+      <div
+        :class="[
+          'main-content',
+          {
+            'login-content': isLogin,
+            'remote-content': route.path.endsWith('/remote'),
+          },
+        ]"
+      >
         <router-view v-slot="{ Component }"
           ><component
             :is="Component"

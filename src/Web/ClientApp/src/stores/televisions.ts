@@ -5,6 +5,9 @@ import { remember, token } from "./session";
 
 export const televisions = ref<Tv[]>([]);
 export const profilesLoaded = ref(false);
+export const deviceFeedback = ref<
+  Record<string, { text: string; pending: boolean; failed: boolean }>
+>({});
 export async function loadTelevisions(signal?: AbortSignal) {
   televisions.value = await api<Tv[]>("/tvs", { signal });
   profilesLoaded.value = true;
@@ -13,6 +16,7 @@ export async function loadTelevisions(signal?: AbortSignal) {
 export function clearTelevisions() {
   televisions.value = [];
   profilesLoaded.value = false;
+  deviceFeedback.value = {};
 }
 function restorePairing(): {
   device: DiscoveredTv | null;

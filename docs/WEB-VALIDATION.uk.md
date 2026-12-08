@@ -61,7 +61,8 @@ Release container job підключено до GitHub Environment `Production`,
 
 - PASS: 29 Vitest перевірок auth/transport, timeout/cancellation, IP/MAC/name validation на Windows і Linux Node build stage.
 - PASS: vue-tsc strict typecheck та Vite production build.
-- PASS: 7 Playwright сценаріїв у встановленому Edge: login/guards/logout, empty state, окремі маршрути, deep-link reload, D-pad/app commands, текст і помилки, точна гучність, power page, profile edit/delete confirmation, discovery/pairing success/cancel/reload.
+- PASS: 8 Playwright сценаріїв у встановленому Edge: login/guards/logout, empty state, окремі маршрути, deep-link reload, D-pad/app commands, текст і помилки, точна гучність, power page, profile edit/delete confirmation, discovery/pairing success/cancel/reload та компактний мобільний пульт.
+- PASS: mobile regression у viewport 393×659, 393×724, 393×600 та 320×600 із симульованими safe-area відступами: один заголовок пристрою, повернення вгорі, живлення всередині картки, весь блок керування притиснутий до нижньої навігації без перекриття та горизонтального/вертикального прокручування. Це перевірка Edge з розмірами iPhone, не запуск Safari на фізичному iPhone.
 - PASS: адаптивність 320/390 px та desktop 1440 px; основні кнопки пульта вище нижньої навігації, без горизонтального overflow; локальний font іконок завантажується. Знімок мобільного пульта оглянуто після завершення анімації.
 - PASS: Docker production image з Node build stage; Node і frontend source не потрібні у runtime.
 - PASS: .NET protocol/service/HTTP+TLS integration suites у Linux; integration suite також перевіряє SPA history fallback, наявність реального module asset та JSON 404 для помилкового API URL.

@@ -1,42 +1,30 @@
 <script setup lang="ts">
-import { ref } from "vue";
 import { useTelevision } from "../composables/useTelevision";
 import { useTask } from "../composables/useTask";
-import PageHeading from "../components/PageHeading.vue";
 import TaskError from "../components/TaskError.vue";
 const { tv, send } = useTelevision();
 const { pending, error, run } = useTask();
-const lastAction = ref("Готовий до керування");
+function pageStyle(layoutOffset: number) {
+  return { "--remote-layout-offset": `${layoutOffset}px` };
+}
 function press(action: string, label: string) {
   void run(async (signal) => {
-    await send({ action }, signal);
-    lastAction.value = `Надіслано: ${label}`;
+    await send({ action }, signal, label);
   });
 }
 </script>
 <template>
-  <q-page class="page-screen remote-screen">
-    <PageHeading
-      :title="tv?.name ?? 'Телевізор'"
-      :subtitle="`Google TV · ${tv?.address}`"
-      eyebrow="ТВІЙ ПУЛЬТ"
-      back="/tvs"
-      ><template #actions
-        ><q-btn
-          :to="`/tvs/${tv?.id}/power`"
-          round
-          flat
-          icon="power_settings_new"
-          aria-label="Живлення телевізора"
-          class="power-shortcut" /></template
-    ></PageHeading>
+  <q-page class="page-screen remote-screen" :style-fn="pageStyle">
     <TaskError :message="error" />
     <q-card flat class="surface remote-card">
-      <div class="remote-status" role="status">
-        <span :class="['remote-indicator', { busy: pending }]" />{{
-          pending ? "Надсилаємо команду…" : lastAction
-        }}
-      </div>
+      <q-btn
+        :to="`/tvs/${tv?.id}/power`"
+        round
+        flat
+        icon="power_settings_new"
+        aria-label="Живлення телевізора"
+        class="power-shortcut card-power"
+      />
       <div class="dpad q--avoid-card-border" aria-label="Навігація телевізора">
         <q-btn
           flat
