@@ -35,6 +35,59 @@ Compose використовує **host networking** для mDNS. `ports:` не 
 
 HTTP у preview не шифрує ключ і текст між телефоном та сервером: використовуй довірену LAN, не відкривай порт у WAN. Для недовіреної мережі потрібен HTTPS. Канал сервер → ТВ використовує TLS із pinning сертифіката після спарювання. Увесь UI локальний, без CDN та хмарного акаунта; після завантаження образу інтернет для роботи сервера не потрібен.
 
+## Автоматичний deploy через GitHub Actions: WebUI
+
+Після публікації перевіреного образу з `main` job `Deploy WebUI` запускається
+на self-hosted Linux x64 runner з label `universal-tv-controller` (`think-center`).
+Він використовує GitHub Environment **WebUI**, завантажує образ за незмінним digest
+та запускає Compose-сервіс на **http://<LAN-IP-ThinkCentre>:5101**.
+Windows/iOS-збірки та публікація образу в Environment `Production` не змінюються.
+Deploy не запускається з pull requests або інших гілок.
+
+Налаштування **Settings → Environments → WebUI**:
+
+- Secret `TVREMOTE_ACCESS_TOKEN`: випадковий ключ щонайменше з 32 символів
+  (`openssl rand -hex 32`). Це постійний серверний ключ, не GitHub runner token.
+- Secrets `REGISTRY_USERNAME`, `REGISTRY_PASSWORD`: дані для читання приватного
+  registry. Secrets з Environment `Production` автоматично не передаються у
+  `WebUI`; додай їх окремо. Для публічного образу обидва можна не задавати.
+- Variable `REGISTRY_HOST`: за замовчуванням `registry.hoo-ly.com`; має збігатися
+  з registry у `Production`.
+- Variable `TVREMOTE_PORT`: за замовчуванням **5101**.
+- Variable `TVREMOTE_PUBLIC_URL` (необов'язково): `http://<LAN-IP-ThinkCentre>:5101`
+  для LAN-посилань/QR та посилання на GitHub deployment. `localhost` тут не підходить.
+
+На машині runner потрібні Docker Engine, Compose v2, Bash і curl. Користувач
+служби runner має виконувати `docker info` без sudo. Якщо додаєш його до групи
+`docker`, перезапусти **лише службу цього runner-а**, щоб вона отримала нові групи.
+Дозволь вхідний TCP **5101** у firewall з домашньої підмережі.
+
+Для ручного запуску: **Actions → Deploy WebUI → Run workflow → main**.
+Параметр `tag` — `latest`, `sha-xxxxxxxxxxxx` або опублікований `vX.Y.Z`.
+Попередній опублікований тег можна використати для ручного повернення версії.
+Автоматичний deploy отримує digest саме від CI, а не mutable `latest`.
+
+Використовуються [Compose overlay](../compose.webui.yaml) і
+[deployment script](../scripts/Deploy-WebUI.sh) зі стабільним project name
+`universal-tv-controller-webui`. Сервіс працює незалежно від завершення Actions
+job, перезапускається після reboot (`unless-stopped`), а pairing і browser keys
+зберігаються у volume `universal-tv-controller-webui_tvremote-data`.
+Це окремий volume: дані попереднього ручного Compose-запуску автоматично не мігрують.
+Workflow не виконує `down -v`, глобальний Docker prune або зупинку чужих контейнерів.
+Паралельні deployments серіалізовано; успіх підтверджує `/healthz` на порту 5101
+(або заданому `TVREMOTE_PORT`). Невдале завантаження образу не зупиняє поточний сервіс;
+при помилці вже запущеної нової версії автоматичного rollback немає.
+
+Для першого входу отримай одноразовий код **локально на сервері**:
+
+```sh
+docker logs --since 5m universal-tv-controller-webui-tvremote-1
+```
+
+Код дійсний 5 хвилин після старту. Якщо прострочений — перезапусти цей контейнер
+і перечитай logs. Після входу додавай телефон через сторінку «Підключити телефон».
+Workflow навмисно не публікує application logs з кодами входу в Actions.
+
 ## Що реалізовано
 
 - Адаптивний український Vue + Quasar UI зі сторінковим роутингом: окремі екрани входу, списку ТВ, пошуку, pairing, пульта, застосунків, тексту, гучності, живлення й профілю.
