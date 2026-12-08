@@ -607,6 +607,56 @@ p {
   max-width: 440px;
   margin: auto;
 }
+.remote-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.app-shortcut {
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid #30483b;
+  background: #1a2b24;
+  color: #b8d1c1;
+  padding: 4px 6px;
+  font-size: 12px;
+}
+.app-shortcut .q-btn__content {
+  flex-wrap: nowrap;
+  gap: 8px;
+  line-height: 1.2;
+}
+.app-shortcut .q-icon {
+  font-size: 18px;
+  margin: 0;
+}
+.app-shortcut.youtube {
+  background: #342124;
+  border-color: #523036;
+  color: #ffbcb7;
+}
+.app-shortcut.netflix {
+  background: #2e2128;
+  border-color: #4d2d39;
+  color: #f5a0a6;
+}
+.app-shortcut.kyivstar {
+  background: #1c303c;
+  border-color: #2d4b5b;
+  color: #a2d6ef;
+}
+.app-shortcut.megogo {
+  background: #192e30;
+  border-color: #2b5050;
+  color: #a1dbd1;
+}
+.app-shortcut.sweet {
+  background: #302a1d;
+  border-color: #4e4329;
+  color: #e7ce8d;
+}
 .remote-screen .page-heading {
   margin-bottom: 20px;
 }
@@ -1492,16 +1542,20 @@ html {
   .remote-card {
     width: 100%;
     max-width: 100%;
+    margin-top: auto;
     padding: 10px 14px 8px;
     border-radius: 22px;
+  }
+  .app-shortcut {
+    font-size: 11px;
   }
   .remote-screen .dpad {
     width: clamp(
       160px,
-      calc(100dvh - 355px - var(--app-safe-top) - var(--app-safe-bottom)),
+      calc(100dvh - 465px - var(--app-safe-top) - var(--app-safe-bottom)),
       216px
     );
-    margin: 10px auto 6px;
+    margin: 6px auto 2px;
   }
   .remote-screen .dpad .q-btn {
     min-width: 48px;
@@ -1521,7 +1575,7 @@ html {
   }
   .navigation-keys .q-btn {
     min-height: 44px;
-    padding: 5px 0;
+    padding: 2px 0;
   }
   .navigation-keys .q-btn__content {
     gap: 4px;
@@ -1587,6 +1641,29 @@ html {
   .remote-card {
     padding-top: 6px;
     padding-bottom: 6px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 88px;
+    column-gap: 8px;
+  }
+  .remote-screen .dpad {
+    grid-column: 1;
+    align-self: center;
+    width: min(160px, 100%);
+    margin: 0 auto;
+  }
+  .remote-card .navigation-keys {
+    grid-column: 2;
+    flex-direction: column;
+    padding-top: 44px;
+    gap: 0;
+    margin-bottom: 0;
+  }
+  .remote-card .navigation-keys .q-btn__content {
+    flex-direction: row;
+  }
+  .remote-card > .q-separator,
+  .remote-card > .volume-strip {
+    grid-column: 1 / -1;
   }
   .device-tabs {
     height: 52px;
@@ -1596,6 +1673,49 @@ html {
 .toolbar-device {
   min-width: 0;
   flex: 1;
+}
+.toolbar-volume {
+  flex-shrink: 0;
+  min-height: 44px;
+  min-width: 64px;
+  padding: 4px 8px;
+  color: #c4e6cc;
+  font-size: 18px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.toolbar-volume .q-icon {
+  font-size: 21px;
+  margin-right: 6px;
+}
+.connect-card {
+  padding: 24px;
+  text-align: center;
+}
+.connect-qr {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto 20px;
+  border-radius: 16px;
+}
+.connect-card p {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.access-code {
+  font-size: 32px;
+  font-weight: 650;
+  letter-spacing: 0.15em;
+  color: var(--mint);
+  font-variant-numeric: tabular-nums;
+}
+.admin-login {
+  margin-top: 20px;
+  color: #9db5a8;
+}
+.admin-login .form-stack {
+  padding: 12px 0;
 }
 .toolbar-device h1 {
   margin: 0;

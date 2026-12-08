@@ -2,11 +2,13 @@
 import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { token, endSession, selectedTv } from "./stores/session";
+import { api } from "./api";
 import {
   clearTelevisions,
   clearPairing,
   televisions,
   deviceFeedback,
+  currentVolume,
 } from "./stores/televisions";
 
 const route = useRoute();
@@ -25,8 +27,12 @@ const tabs = [
   { path: "text", icon: "keyboard", label: "Текст" },
   { path: "settings", icon: "tune", label: "Профіль" },
 ];
-function logout() {
-  endSession();
+async function logout() {
+  try {
+    await api("/access/logout", { method: "POST" });
+  } finally {
+    endSession();
+  }
 }
 watch(token, (value) => {
   if (!value) {
@@ -74,6 +80,25 @@ watch(token, (value) => {
             aria-label="Живлення телевізора"
             class="power-shortcut"
           />
+          <q-btn
+            :to="`/tvs/${tvId}/volume`"
+            flat
+            no-caps
+            icon="volume_up"
+            :label="String(currentVolume[tvId] ?? '—')"
+            class="toolbar-volume"
+            :aria-label="
+              currentVolume[tvId] == null
+                ? 'Поточна гучність невідома'
+                : `Поточна гучність: ${currentVolume[tvId]}`
+            "
+          >
+            <q-tooltip>{{
+              currentVolume[tvId] == null
+                ? "Не вдалося зчитати рівень із ТВ"
+                : "Поточна гучність телевізора"
+            }}</q-tooltip>
+          </q-btn>
         </template>
         <template v-else>
           <router-link
@@ -87,6 +112,14 @@ watch(token, (value) => {
           </router-link>
           <q-space />
           <span class="lan-badge"><span /> локальна мережа</span>
+          <q-btn
+            v-if="token"
+            to="/connect"
+            flat
+            round
+            icon="qr_code_2"
+            aria-label="Підключити телефон"
+          />
           <q-btn
             v-if="token"
             flat

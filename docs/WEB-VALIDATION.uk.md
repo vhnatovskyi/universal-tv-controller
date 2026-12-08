@@ -81,3 +81,15 @@ npm run test:e2e --prefix src/Web/ClientApp
 ```
 
 У CI Playwright отримує Chromium, runtime збирається з production Dockerfile, test container видаляється через always() cleanup. Ці нові CI steps підготовлено локально; результат віддаленого запуску слід дивитися в PR.
+
+## QR-вхід, гучність у тулбарі та публікація main
+
+- PASS: 30 Vitest перевірок та strict frontend build.
+- PASS: 11 Playwright сценаріїв у Edge: додано 8-цифровий код, QR без другого кроку входу, очищення fragment навіть за помилки, відновлення cookie-сесії, logout, QR на підключеному пристрої, гучність праворуч і невідомий рівень без вигаданого нуля. Основний пульт зі сіткою застосунків 3×2 перевірено у коротких viewport із safe areas без скролів.
+- PASS: реальний LAN URL QR → Kestrel → HttpOnly/SameSite cookie → список ТВ, відновлення після очищення sessionStorage та logout у headless Edge. Без синтетичних API-відповідей і без команд керування реальним ТВ; сканування фізичною камерою iPhone не виконувалося.
+- PASS: HTTP integration на Windows і Linux Docker: одноразовість QR/ручного коду, replay і підроблена cookie, expiry, IP/global rate limits, захищене створення QR, foreign Origin, cookie після restart, logout. На Windows додатково перевірено скасування cookie зміною ключа сервера.
+- PASS: WebServices на Windows/Linux — фонова гучність переривається командою користувача, lease звільняється; звичайні команди того самого ТВ не виконуються паралельно.
+- PASS: Linux Docker test target — Google TV protocol, WebServices, WebIntegration, frontend tests/build. Останню зміну frontend watcher для повторного QR у вже відкритій вкладці додатково перевірено 11 сценаріями Edge та strict build на Windows.
+- PASS: actionlint 1.7.12 для CI/Release; Compose config; наявність Production registry host і двох імен secrets через GitHub API без читання значень.
+
+CI тепер публікує образ main після успішного web job, без очікування release tag; PR не отримує registry secrets. Фактичний push у приватний registry має виконатися після злиття цієї зміни в main. Локальна перевірка workflow не доводить правильність секретного пароля чи права push; поза GitHub credentials не витягувалися.

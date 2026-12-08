@@ -47,6 +47,59 @@ jobs:
         if: always()
         run: docker rm -f tvremote-ui-tests || true
 
+  container:
+    name: Publish Docker image
+    needs: web
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: Production
+    concurrency:
+      group: production-container
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      REGISTRY_HOST: ${{ vars.REGISTRY_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Registry image metadata
+        id: image
+        shell: bash
+        run: |
+          if [[ ! "$REGISTRY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*(:[0-9]+)?$ ]]; then
+            echo "::error::Set Production variable REGISTRY_HOST to a registry hostname without a scheme or path."
+            exit 1
+          fi
+          echo "name=${REGISTRY_HOST,,}/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "sha=sha-${GITHUB_SHA:0:12}" >> "$GITHUB_OUTPUT"
+          # A delayed run must not replace a newer main image with an older one.
+          current_main="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [[ "$current_main" == "$GITHUB_SHA" ]]; then
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "latest=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: docker/setup-buildx-action@v3
+      - name: Sign in to Production registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY_HOST }}
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+      - name: Publish tested main image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ steps.image.outputs.sha }}
+            ${{ steps.image.outputs.latest == 'true' && format('{0}:latest', steps.image.outputs.name) || '' }}
+          cache-from: type=gha,scope=web-container
+          cache-to: type=gha,mode=max,scope=web-container
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
   windows:
     runs-on: windows-2025
     steps:

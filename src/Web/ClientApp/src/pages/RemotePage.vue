@@ -2,6 +2,7 @@
 import { useTelevision } from "../composables/useTelevision";
 import { useTask } from "../composables/useTask";
 import TaskError from "../components/TaskError.vue";
+import { apps } from "../apps";
 const { tv, send } = useTelevision();
 const { pending, error, run } = useTask();
 function pageStyle(layoutOffset: number) {
@@ -12,10 +13,36 @@ function press(action: string, label: string) {
     await send({ action }, signal, label);
   });
 }
+function launch(app: (typeof apps)[number]) {
+  void run(async (signal) => {
+    await send({ action: "launch", package: app.package }, signal, app.name);
+  });
+}
 </script>
 <template>
   <q-page class="page-screen remote-screen" :style-fn="pageStyle">
     <TaskError :message="error" />
+    <section class="remote-shortcuts" aria-label="Швидкий запуск застосунків">
+      <q-btn
+        v-for="app in apps"
+        :key="app.package"
+        flat
+        no-caps
+        :class="['app-shortcut', app.theme]"
+        :label="app.name"
+        :icon="app.icon"
+        :disable="pending"
+        @click="launch(app)"
+      />
+      <q-btn
+        :to="`/tvs/${tv?.id}/apps`"
+        flat
+        no-caps
+        icon="apps"
+        label="Усі застосунки"
+        class="app-shortcut"
+      />
+    </section>
     <q-card flat class="surface remote-card">
       <q-btn
         :to="`/tvs/${tv?.id}/power`"

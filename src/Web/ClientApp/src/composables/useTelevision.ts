@@ -1,7 +1,11 @@
 import { inject, type ComputedRef } from "vue";
 import type { Tv, Command, CommandResult } from "../types";
 import { api } from "../api";
-import { deviceFeedback } from "../stores/televisions";
+import {
+  deviceFeedback,
+  currentVolume,
+  volumeRevision,
+} from "../stores/televisions";
 
 export function useTelevision() {
   const context = inject<ComputedRef<Tv | undefined>>("television");
@@ -28,6 +32,13 @@ export function useTelevision() {
             ? `Надіслано: ${label}`
             : "Команду виконано";
       deviceFeedback.value[id] = { text, pending: false, failed: false };
+      if (result.volume !== undefined) currentVolume.value[id] = result.volume;
+      if (
+        ["volumeUp", "volumeDown", "mute", "setVolume"].includes(command.action)
+      ) {
+        currentVolume.value[id] = null;
+        volumeRevision.value[id] = (volumeRevision.value[id] ?? 0) + 1;
+      }
       return result;
     } catch (error) {
       deviceFeedback.value[id] = {

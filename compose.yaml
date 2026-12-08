@@ -5,6 +5,7 @@
     restart: unless-stopped
     environment:
       TVREMOTE_ACCESS_TOKEN: ${TVREMOTE_ACCESS_TOKEN:?Set a random access token in .env (at least 32 characters)}
+      TVREMOTE_PUBLIC_URL: ${TVREMOTE_PUBLIC_URL:-}
       ASPNETCORE_URLS: http://0.0.0.0:8080
     volumes:
       - tvremote-data:/data

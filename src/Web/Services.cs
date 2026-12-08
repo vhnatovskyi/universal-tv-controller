@@ -200,12 +200,53 @@ public sealed class PairingService(ProfileStore store, GoogleTvTransport transpo
 // Per-TV leases serialize commands and profile changes without a global TV bottleneck.
 public sealed class DeviceOperations
 {
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, SemaphoreSlim> gates = new();
+    private sealed class Gate
+    {
+        public readonly SemaphoreSlim Semaphore = new(1);
+        public CancellationTokenSource? Read;
+        public TaskCompletionSource? ReadFinished;
+    }
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, Gate> gates = new();
     public async Task<T> RunAsync<T>(Guid id, Func<Task<T>> action)
     {
-        var semaphore = gates.GetOrAdd(id, _ => new(1));
-        if (!await semaphore.WaitAsync(0)) throw new InvalidOperationException("Телевізор виконує іншу дію. Спробуй ще раз.");
+        var gate = gates.GetOrAdd(id, _ => new());
+        Task? reading;
+        lock (gate)
+        {
+            reading = gate.ReadFinished?.Task;
+            gate.Read?.Cancel();
+            if (reading is null && !gate.Semaphore.Wait(0)) throw new InvalidOperationException("Телевізор виконує іншу дію. Спробуй ще раз.");
+        }
+        // User actions preempt a background volume read, never a different command.
+        if (reading is not null)
+        {
+            await reading;
+            if (!await gate.Semaphore.WaitAsync(0)) throw new InvalidOperationException("Телевізор виконує іншу дію. Спробуй ще раз.");
+        }
         try { return await action(); }
-        finally { semaphore.Release(); }
+        finally { gate.Semaphore.Release(); }
+    }
+    public async Task<T> ReadAsync<T>(Guid id, Func<CancellationToken, Task<T>> read, CancellationToken cancellation)
+    {
+        var gate = gates.GetOrAdd(id, _ => new());
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (gate)
+        {
+            if (!gate.Semaphore.Wait(0)) throw new InvalidOperationException("Телевізор виконує іншу дію. Спробуй ще раз.");
+            gate.Read = source;
+            gate.ReadFinished = finished;
+        }
+        try { return await read(source.Token); }
+        finally
+        {
+            lock (gate)
+            {
+                gate.Read = null;
+                gate.ReadFinished = null;
+                gate.Semaphore.Release();
+                finished.TrySetResult();
+            }
+        }
     }
 }
