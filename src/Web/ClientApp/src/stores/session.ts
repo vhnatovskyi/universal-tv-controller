@@ -15,6 +15,7 @@ export function remember(key: string, value: string) {
   }
 }
 export const token = ref(read("tvremote-token"));
+export const browserSession = "browser-cookie-session";
 export const selectedTv = ref(read("tvremote-selected"));
 export function selectTv(id: string) {
   selectedTv.value = id;

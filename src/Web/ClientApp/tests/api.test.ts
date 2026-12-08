@@ -5,6 +5,7 @@ import {
   startSession,
   selectedTv,
   selectTv,
+  browserSession,
 } from "../src/stores/session";
 
 beforeEach(() => {
@@ -22,6 +23,13 @@ afterEach(() => {
 });
 
 describe("API transport", () => {
+  it("uses the HttpOnly browser cookie without sending a fake token header", async () => {
+    startSession(browserSession);
+    const fetch = vi.fn().mockResolvedValue(Response.json([]));
+    vi.stubGlobal("fetch", fetch);
+    await api("/tvs");
+    expect(fetch.mock.calls[0]![1].headers["X-Remote-Token"]).toBe("");
+  });
   it("sends credentials in a header, not in the URL, and serializes commands", async () => {
     startSession("secret-test-token");
     const fetch = vi.fn().mockResolvedValue(Response.json({ status: "sent" }));

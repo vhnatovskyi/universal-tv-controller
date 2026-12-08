@@ -11,6 +11,9 @@ jobs:
   container:
     runs-on: ubuntu-latest
     environment: Production
+    concurrency:
+      group: production-container
+      cancel-in-progress: false
     permissions:
       contents: read
     env:

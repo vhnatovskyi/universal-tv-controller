@@ -7,6 +7,18 @@ import "quasar/src/css/index.sass";
 import "./style.css";
 import App from "./App.vue";
 import { router } from "./router";
+import { api } from "./api";
+import { token, startSession, browserSession } from "./stores/session";
+
+// Restore the HttpOnly browser session before the first protected navigation.
+if (!token.value || token.value === browserSession) {
+  try {
+    await api("/access/session", { timeoutMs: 5000 });
+    startSession(browserSession);
+  } catch {
+    /* A fresh browser stays on the code entry page. */
+  }
+}
 
 createApp(App)
   .use(Quasar, {

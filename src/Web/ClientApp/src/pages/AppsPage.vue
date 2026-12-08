@@ -4,32 +4,10 @@ import { useTelevision } from "../composables/useTelevision";
 import { useTask } from "../composables/useTask";
 import PageHeading from "../components/PageHeading.vue";
 import TaskError from "../components/TaskError.vue";
+import { apps } from "../apps";
 const { tv, send } = useTelevision();
 const { pending, error, run } = useTask();
 const $q = useQuasar();
-const apps = [
-  {
-    name: "YouTube",
-    caption: "Відео на будь-який настрій",
-    package: "com.google.android.youtube.tv",
-    icon: "play_arrow",
-    theme: "youtube",
-  },
-  {
-    name: "Netflix",
-    caption: "Час для нової історії",
-    package: "com.netflix.ninja",
-    icon: "movie",
-    theme: "netflix",
-  },
-  {
-    name: "Київстар ТБ",
-    caption: "Канали, кіно та улюблені шоу",
-    package: "com.kyivstar.tv.androidtv",
-    icon: "live_tv",
-    theme: "kyivstar",
-  },
-];
 function launch(app: (typeof apps)[number]) {
   void run(async (signal) => {
     await send({ action: "launch", package: app.package }, signal);

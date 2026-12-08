@@ -28,6 +28,9 @@ async function backend(page: Page, empty = false) {
         ],
     commands: [] as Record<string, unknown>[],
     cancelled: 0,
+    cookieAuth: false,
+    inviteUsed: false,
+    volume: 12,
   };
   await page.route("**/api/**", async (route) => {
     const request = route.request();
@@ -35,12 +38,34 @@ async function backend(page: Page, empty = false) {
     const method = request.method();
     let status = 200;
     let data: unknown = {};
-    if (
-      !request.headers()["x-remote-token"] ||
-      request.headers()["x-remote-token"] === "bad-key"
+    if (path === "/api/access/redeem") {
+      const code = String(request.postDataJSON().code).replace(/[\s-]/g, "");
+      if (!model.inviteUsed && ["12345678", "testqrsecret"].includes(code)) {
+        model.cookieAuth = true;
+        model.inviteUsed = true;
+        data = { authenticated: true };
+      } else {
+        status = 400;
+        data = { error: "Код недійсний або прострочений." };
+      }
+    } else if (
+      !model.cookieAuth &&
+      (!request.headers()["x-remote-token"] ||
+        request.headers()["x-remote-token"] === "bad-key")
     ) {
       status = 401;
       data = { error: "Потрібен правильний ключ доступу." };
+    } else if (path === "/api/access/session") data = { authenticated: true };
+    else if (path === "/api/access/logout") {
+      model.cookieAuth = false;
+      status = 204;
+    } else if (path === "/api/access/invitations") {
+      model.inviteUsed = false;
+      data = {
+        code: "12345678",
+        url: "http://192.168.50.10:8082/login#invite=testqrsecret",
+        expires: new Date(Date.now() + 300000).toISOString(),
+      };
     } else if (path === "/api/tvs") data = model.profiles;
     else if (path === "/api/discovery")
       data = [{ name: "BRAVIA 3", address: "192.168.50.21" }];
@@ -65,11 +90,17 @@ async function backend(page: Page, empty = false) {
     } else if (path.endsWith("/commands")) {
       const body = request.postDataJSON();
       model.commands.push(body);
+      if (body.action === "setVolume") model.volume = body.volume;
+      if (body.action === "volumeUp") model.volume++;
+      if (body.action === "volumeDown") model.volume--;
       if (body.text === "Помилка") {
         status = 409;
         data = { error: "Спочатку відкрий текстове поле на телевізорі." };
       } else
-        data = body.action === "volume" ? { volume: 12 } : { status: "sent" };
+        data =
+          body.action === "volume"
+            ? { volume: model.volume }
+            : { status: "sent" };
     } else if (method === "PUT") {
       const body = request.postDataJSON();
       model.profiles[0] = {
@@ -97,6 +128,7 @@ async function backend(page: Page, empty = false) {
 }
 async function login(page: Page) {
   await page.goto("/login");
+  await page.getByText("Вхід адміністратора", { exact: true }).click();
   await page.getByLabel("Ключ доступу", { exact: true }).fill(fakeToken);
   await page.getByRole("button", { name: "Увійти", exact: true }).click();
   await expect(page).toHaveURL(/\/tvs$/);
@@ -120,6 +152,7 @@ test("login validation, guarded deep link, logout and empty list", async ({
   await backend(page, true);
   await page.goto(`${root}/remote`);
   await expect(page).toHaveURL(/\/login$/);
+  await page.getByText("Вхід адміністратора", { exact: true }).click();
   await page.getByLabel("Ключ доступу", { exact: true }).fill("bad-key");
   await page.getByRole("button", { name: "Увійти", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("правильний ключ");
@@ -141,10 +174,28 @@ test("compact remote, command mapping, separate screens and reload", async ({
   await expect(page.getByRole("textbox")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Netflix", exact: true }),
-  ).toHaveCount(0);
+  ).toHaveCount(1);
   await page.getByRole("button", { name: "Вгору", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Надіслано: Вгору");
-  expect(model.commands).toEqual([{ action: "up" }]);
+  expect(
+    model.commands.filter((command) => command.action !== "volume"),
+  ).toEqual([{ action: "up" }]);
+  for (const app of [
+    { name: "YouTube", package: "com.google.android.youtube.tv" },
+    { name: "Netflix", package: "com.netflix.ninja" },
+    { name: "Київстар ТБ", package: "com.kyivstar.tv.androidtv" },
+    { name: "MEGOGO", package: "com.megogo.application" },
+    { name: "SWEET.TV", package: "tv.sweet.tvplayer" },
+  ]) {
+    await page.getByRole("button", { name: app.name, exact: true }).click();
+    await expect(page.getByRole("status")).toContainText(
+      `Надіслано: ${app.name}`,
+    );
+    expect(model.commands.at(-1)).toEqual({
+      action: "launch",
+      package: app.package,
+    });
+  }
   await page.reload();
   await expect(
     page.getByRole("button", { name: "Підтвердити", exact: true }),
@@ -173,10 +224,7 @@ test("compact remote, command mapping, separate screens and reload", async ({
     fullPage: true,
     animations: "disabled",
   });
-  await page
-    .getByRole("navigation", { name: "Керування телевізором" })
-    .getByRole("link", { name: "Застосунки", exact: true })
-    .click();
+  await page.getByRole("link", { name: "Усі застосунки", exact: true }).click();
   await expect(page).toHaveURL(/\/apps$/);
   await page.getByRole("button").filter({ hasText: "Netflix" }).click();
   await expect
@@ -219,7 +267,7 @@ test("volume presets and dedicated power screen do not share the remote canvas",
     .getByRole("button", { name: "Встановити гучність 30", exact: true })
     .click();
   await expect(page.locator(".volume-number")).toContainText("30");
-  expect(model.commands.at(-1)).toEqual({ action: "setVolume", volume: 30 });
+  expect(model.commands).toContainEqual({ action: "setVolume", volume: 30 });
   await page.goto(`${root}/power`);
   await expect(
     page.getByRole("button", { name: "Пробудити через мережу", exact: true }),
@@ -324,4 +372,206 @@ test("successful TV code pairing enters the new remote without cancelling it", a
     page.getByRole("button", { name: "Вгору", exact: true }),
   ).toBeVisible();
   expect(model.cancelled).toBe(0);
+});
+
+test("iPhone 15 usable Safari viewport has one device toolbar and no remote scrolling", async ({
+  page,
+}) => {
+  await backend(page);
+  await login(page);
+  await remote(page);
+  await expect(page.locator(".page-screen")).toHaveCSS("opacity", "1");
+  await expect(
+    page.getByRole("heading", { name: "Вітальня", exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByRole("link", { name: "Домашній пульт — головна" }),
+  ).toHaveCount(0);
+  await expect(
+    page
+      .locator(".app-header")
+      .getByRole("link", { name: "До моїх телевізорів", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator(".remote-card")
+      .getByRole("link", { name: "Живлення телевізора", exact: true }),
+  ).toBeVisible();
+  for (const size of [
+    { width: 393, height: 659, top: 59, bottom: 34 },
+    { width: 393, height: 724, top: 0, bottom: 34 },
+    { width: 393, height: 600, top: 0, bottom: 34 },
+    { width: 320, height: 600, top: 0, bottom: 0 },
+  ]) {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.evaluate(({ top, bottom }) => {
+      document.documentElement.style.setProperty("--app-safe-top", `${top}px`);
+      document.documentElement.style.setProperty(
+        "--app-safe-bottom",
+        `${bottom}px`,
+      );
+    }, size);
+    await expect
+      .poll(() =>
+        page.evaluate(() => ({
+          horizontal: document.documentElement.scrollWidth > innerWidth,
+          vertical: document.documentElement.scrollHeight > innerHeight + 1,
+        })),
+      )
+      .toEqual({ horizontal: false, vertical: false });
+    const footer = await page
+      .getByRole("navigation", { name: "Керування телевізором" })
+      .boundingBox();
+    const lastControl = await page
+      .getByRole("button", { name: "Опції ТВ", exact: true })
+      .boundingBox();
+    expect(lastControl!.y + lastControl!.height).toBeLessThanOrEqual(footer!.y);
+    // The whole control panel sits at the bottom, not only the directional pad.
+    const controlGroup = await page.locator(".remote-more").boundingBox();
+    expect(
+      footer!.y - controlGroup!.y - controlGroup!.height,
+    ).toBeLessThanOrEqual(12);
+    const card = await page.locator(".remote-card").boundingBox();
+    const shortcuts = page.locator(".remote-shortcuts");
+    const tiles = await shortcuts.locator(".app-shortcut").all();
+    expect(tiles).toHaveLength(6);
+    const boxes = await Promise.all(tiles.map((tile) => tile.boundingBox()));
+    expect(boxes[0]!.y).toBe(boxes[1]!.y);
+    expect(boxes[2]!.y).toBe(boxes[3]!.y);
+    expect(boxes[4]!.y).toBe(boxes[5]!.y);
+    expect(boxes[2]!.y).toBeGreaterThan(boxes[0]!.y);
+    expect(boxes[4]!.y).toBeGreaterThan(boxes[2]!.y);
+    for (let column = 0; column < 2; column++) {
+      expect(boxes[column]!.x).toBe(boxes[column + 2]!.x);
+      expect(boxes[column]!.x).toBe(boxes[column + 4]!.x);
+    }
+    for (const box of boxes) expect(box!.height).toBeGreaterThanOrEqual(44);
+    const grid = await shortcuts.boundingBox();
+    expect(grid!.y + grid!.height).toBeLessThanOrEqual(card!.y);
+    const up = await page
+      .getByRole("button", { name: "Вгору", exact: true })
+      .boundingBox();
+    expect(up!.y).toBeGreaterThanOrEqual(card!.y);
+    expect(card!.y + card!.height).toBeLessThanOrEqual(controlGroup!.y);
+    const power = await page
+      .getByRole("link", { name: "Живлення телевізора", exact: true })
+      .boundingBox();
+    expect(power!.x + power!.width).toBeLessThanOrEqual(size.width);
+    expect(
+      (await page
+        .getByRole("button", { name: "Вгору", exact: true })
+        .boundingBox())!.height,
+    ).toBeGreaterThanOrEqual(44);
+  }
+  await page.setViewportSize({ width: 393, height: 659 });
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--app-safe-top", "59px");
+    document.documentElement.style.setProperty("--app-safe-bottom", "34px");
+  });
+  await page.screenshot({
+    path: fileURLToPath(
+      new URL("../../../../outputs/iphone15-compact.png", import.meta.url),
+    ),
+    fullPage: true,
+    animations: "disabled",
+  });
+});
+
+test("manual browser code, cookie restoration and logout need no administrator key", async ({
+  page,
+}) => {
+  const model = await backend(page);
+  await page.goto("/login");
+  await expect(
+    page.getByLabel("Ключ доступу", { exact: true }),
+  ).not.toBeVisible();
+  await page.getByLabel("Код входу", { exact: true }).fill("87654321");
+  await page
+    .getByRole("button", { name: "Відкрити пульти", exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toContainText("недійсний");
+  await page.getByLabel("Код входу", { exact: true }).fill("1234 5678");
+  await page
+    .getByRole("button", { name: "Відкрити пульти", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/tvs$/);
+  expect(model.cookieAuth).toBe(true);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Вітальня", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Вийти", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.reload();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("camera QR link opens TV selection directly and removes its credential even on failure", async ({
+  page,
+}) => {
+  const model = await backend(page);
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  await page.goto("/login#invite=testqrsecret");
+  await expect(page).toHaveURL(/\/tvs$/);
+  await expect(
+    page.getByRole("heading", { name: "Вітальня", exact: true }),
+  ).toBeVisible();
+  expect(model.inviteUsed).toBe(true);
+  expect(
+    requests
+      .filter((url) => url.includes("/api/"))
+      .some((url) => url.includes("testqrsecret")),
+  ).toBe(false);
+  await page.getByRole("button", { name: "Вийти", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/login#invite=testqrsecret");
+  await expect(page.getByRole("alert")).toContainText("недійсний");
+  expect(new URL(page.url()).hash).toBe("");
+});
+
+test("connected device displays a local QR and manual code; toolbar volume is real and right aligned", async ({
+  page,
+}) => {
+  const model = await backend(page);
+  await login(page);
+  await page
+    .getByRole("link", { name: "Підключити телефон", exact: true })
+    .click();
+  await expect(
+    page.getByRole("img", { name: "QR-код входу до пульта" }),
+  ).toBeVisible();
+  await expect(page.locator(".access-code")).toContainText("1234 5678");
+  await expect(page.getByRole("img")).toHaveAttribute(
+    "src",
+    /^data:image\/png;base64,/,
+  );
+  await page.goto("/tvs");
+  await remote(page);
+  const volume = page.locator(".app-toolbar .toolbar-volume");
+  await expect(volume).toHaveText("volume_up12");
+  const position = await volume.boundingBox();
+  const toolbar = await page.locator(".app-toolbar").boundingBox();
+  expect(position!.x).toBeGreaterThan(toolbar!.x + toolbar!.width / 2);
+  await page
+    .getByRole("button", { name: "Збільшити гучність", exact: true })
+    .click();
+  await expect(volume).toHaveAttribute("aria-label", "Поточна гучність: 13");
+  expect(model.volume).toBe(13);
+  await page.route("**/api/tvs/*/commands", async (route) => {
+    if (route.request().postDataJSON().action === "volume")
+      await route.fulfill({
+        status: 502,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "TV unavailable" }),
+      });
+    else await route.fallback();
+  });
+  await page.reload();
+  await expect(volume).toHaveAttribute(
+    "aria-label",
+    "Поточна гучність невідома",
+  );
+  await expect(volume).toContainText("—");
 });

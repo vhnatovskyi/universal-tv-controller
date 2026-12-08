@@ -58,6 +58,17 @@ try
     finally { release.SetResult(); await blocked; }
     try { await operations.RunAsync<int>(first.Id, () => throw new IOException("Test failure")); } catch (IOException) { }
     if (await operations.RunAsync(first.Id, () => Task.FromResult(4)) != 4) throw new Exception("Command lease stuck after failure.");
+    var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var background = operations.ReadAsync(first.Id, async cancellation =>
+    {
+        reading.SetResult();
+        await Task.Delay(Timeout.InfiniteTimeSpan, cancellation);
+        return 1;
+    }, CancellationToken.None);
+    await reading.Task;
+    if (await operations.RunAsync(first.Id, () => Task.FromResult(5)) != 5) throw new Exception("Volume read blocked a remote command.");
+    try { await background; throw new Exception("Background volume read was not preempted."); } catch (OperationCanceledException) { }
+    if (await operations.ReadAsync(first.Id, _ => Task.FromResult(6), CancellationToken.None) != 6) throw new Exception("Volume lease stuck after preemption.");
     Console.WriteLine("PASS: private IPv4, persistent pairing/edit/delete, MAC validation, duplicate rejection, secret-free DTOs, corruption, per-TV concurrency and release after failure.");
 }
 finally

@@ -46,7 +46,7 @@ public class GoogleTvTransport
                     if (string.IsNullOrWhiteSpace(request.Text) || request.Text.Length > 1000) throw new ArgumentException("Текст має містити від 1 до 1000 символів.");
                     await GoogleTvApps.TypeTextAsync(ip, tv.Pairing, request.Text, cancellation); break;
                 case "launch":
-                    if (request.Package is not ("com.google.android.youtube.tv" or "com.netflix.ninja" or "com.kyivstar.tv.androidtv"))
+                    if (request.Package is not ("com.google.android.youtube.tv" or "com.netflix.ninja" or "com.kyivstar.tv.androidtv" or "com.megogo.application" or "tv.sweet.tvplayer"))
                         throw new ArgumentException("Unsupported app shortcut.");
                     await GoogleTvApps.LaunchAsync(ip, tv.Pairing, request.Package, cancellation); break;
                 case "setVolume":

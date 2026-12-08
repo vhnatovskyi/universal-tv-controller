@@ -607,6 +607,56 @@ p {
   max-width: 440px;
   margin: auto;
 }
+.remote-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.app-shortcut {
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid #30483b;
+  background: #1a2b24;
+  color: #b8d1c1;
+  padding: 4px 6px;
+  font-size: 12px;
+}
+.app-shortcut .q-btn__content {
+  flex-wrap: nowrap;
+  gap: 8px;
+  line-height: 1.2;
+}
+.app-shortcut .q-icon {
+  font-size: 18px;
+  margin: 0;
+}
+.app-shortcut.youtube {
+  background: #342124;
+  border-color: #523036;
+  color: #ffbcb7;
+}
+.app-shortcut.netflix {
+  background: #2e2128;
+  border-color: #4d2d39;
+  color: #f5a0a6;
+}
+.app-shortcut.kyivstar {
+  background: #1c303c;
+  border-color: #2d4b5b;
+  color: #a2d6ef;
+}
+.app-shortcut.megogo {
+  background: #192e30;
+  border-color: #2b5050;
+  color: #a1dbd1;
+}
+.app-shortcut.sweet {
+  background: #302a1d;
+  border-color: #4e4329;
+  color: #e7ce8d;
+}
 .remote-screen .page-heading {
   margin-bottom: 20px;
 }
@@ -1293,4 +1343,451 @@ p {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Fit the usable Safari viewport, not the phone's full screen behind browser chrome. */
+:root {
+  --app-safe-top: env(safe-area-inset-top, 0px);
+  --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+.page-heading > div:not(.heading-actions) {
+  flex: 1;
+  min-width: 0;
+}
+.main-content,
+.page-screen,
+.tv-route {
+  min-width: 0;
+}
+@media (max-width: 639px) {
+  .app-layout {
+    min-height: 100dvh !important;
+  }
+  .app-header {
+    padding-top: var(--app-safe-top);
+  }
+  .app-toolbar {
+    min-height: 52px;
+    padding: 0 14px;
+    gap: 8px;
+  }
+  .brand-mark {
+    width: 30px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .brand-mark .q-icon {
+    font-size: 21px !important;
+  }
+  .brand {
+    font-size: 14px;
+    gap: 8px;
+  }
+  .brand-light {
+    font-size: 10px;
+  }
+  .logout-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .main-content {
+    padding: 14px;
+  }
+  .page-heading {
+    margin-bottom: 16px;
+    gap: 8px;
+  }
+  .page-heading h1 {
+    font-size: 25px;
+  }
+  .page-heading .eyebrow {
+    margin-bottom: 5px;
+  }
+  .page-subtitle {
+    margin-top: 5px;
+    font-size: 12px;
+  }
+  .back-button {
+    margin-top: 5px;
+  }
+  .form-card {
+    padding: 18px;
+  }
+  .form-stack {
+    gap: 10px;
+  }
+  .primary-action {
+    min-height: 48px;
+    font-size: 14px;
+  }
+  .step-badge {
+    width: 40px;
+    height: 40px;
+    margin-bottom: 16px;
+  }
+  .footnote {
+    margin-top: 15px;
+    line-height: 1.5;
+  }
+  .empty-state {
+    padding: 28px 18px;
+  }
+  .empty-art {
+    width: 100px;
+    height: 90px;
+    border-radius: 25px;
+  }
+  .empty-state h2 {
+    margin-top: 18px;
+  }
+  .empty-state p {
+    margin: 12px 0 20px;
+  }
+  .tv-card {
+    padding: 18px;
+  }
+  .tv-card-top {
+    margin-bottom: 18px;
+  }
+  .tv-card-bottom {
+    margin-top: 20px;
+  }
+  .add-card {
+    min-height: 86px;
+  }
+  .login-content {
+    padding: 16px;
+  }
+  .login-page {
+    gap: 18px;
+  }
+  .login-story .eyebrow,
+  .login-story > p,
+  .story-features {
+    display: none;
+  }
+  .login-story h1 {
+    font-size: 29px;
+    margin: 4px 0 0;
+  }
+  .login-card {
+    padding: 20px;
+  }
+  .login-card h2 {
+    font-size: 21px;
+  }
+  .login-card > .muted {
+    margin-bottom: 18px;
+  }
+  .small-note {
+    margin-top: 16px;
+  }
+  .discovery-panel {
+    padding: 18px;
+  }
+  .radar-art {
+    width: 80px;
+    height: 80px;
+  }
+  .radar-art > div + div {
+    inset: 12px;
+  }
+  .discovery-panel h2 {
+    font-size: 20px;
+    margin: 8px 0 5px;
+  }
+  .discovery-panel p {
+    margin-bottom: 12px;
+    font-size: 12px;
+  }
+  .result-card {
+    padding: 13px;
+    gap: 12px;
+  }
+  .device-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+  }
+  .device-results {
+    margin-top: 12px;
+    gap: 10px;
+  }
+  .manual-link {
+    padding: 18px 4px 0;
+  }
+  .remote-content {
+    --remote-vertical-padding: 16px;
+    padding: 8px 14px;
+  }
+  .remote-screen {
+    /* QLayout measures the real toolbar and tabs, including safe-area padding. */
+    min-height: calc(
+      100dvh - var(--remote-layout-offset, 0px) - var(--remote-vertical-padding)
+    ) !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .remote-screen > * {
+    flex-shrink: 0;
+  }
+  .remote-caption {
+    display: none;
+  }
+  .remote-card {
+    width: 100%;
+    max-width: 100%;
+    margin-top: auto;
+    padding: 10px 14px 8px;
+    border-radius: 22px;
+  }
+  .app-shortcut {
+    font-size: 11px;
+  }
+  .remote-screen .dpad {
+    width: clamp(
+      160px,
+      calc(100dvh - 465px - var(--app-safe-top) - var(--app-safe-bottom)),
+      216px
+    );
+    margin: 6px auto 2px;
+  }
+  .remote-screen .dpad .q-btn {
+    min-width: 48px;
+    min-height: 48px;
+  }
+  .remote-screen .dpad .q-icon {
+    font-size: 29px;
+  }
+  .remote-screen .dpad-center {
+    min-width: 60px !important;
+    min-height: 60px !important;
+    font-size: 17px;
+  }
+  .navigation-keys {
+    margin-bottom: 6px;
+    gap: 4px;
+  }
+  .navigation-keys .q-btn {
+    min-height: 44px;
+    padding: 2px 0;
+  }
+  .navigation-keys .q-btn__content {
+    gap: 4px;
+    font-size: 10px;
+  }
+  .navigation-keys .q-icon {
+    font-size: 22px;
+  }
+  .volume-strip {
+    padding-top: 7px;
+  }
+  .volume-strip .q-btn {
+    min-height: 44px;
+  }
+  .volume-strip > .q-btn:not(.mute-button) {
+    min-width: 44px;
+  }
+  .remote-more {
+    margin-top: 4px;
+  }
+  .remote-more > .q-btn {
+    min-height: 44px;
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+  .device-footer {
+    padding-bottom: var(--app-safe-bottom);
+  }
+  .device-tabs {
+    height: 56px;
+    padding: 0 8px;
+  }
+  .device-tabs a {
+    min-height: 44px;
+    gap: 3px;
+  }
+  .device-tabs .q-icon {
+    font-size: 21px !important;
+  }
+  .app-card {
+    padding: 16px;
+  }
+  .volume-card {
+    padding: 20px;
+  }
+  .volume-number {
+    font-size: 54px;
+    margin-top: 10px;
+  }
+  .volume-card .q-my-lg {
+    margin: 16px 0;
+  }
+}
+@media (max-width: 639px) and (max-height: 680px) {
+  .app-toolbar {
+    min-height: 48px;
+  }
+  .remote-content {
+    --remote-vertical-padding: 12px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .remote-card {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 88px;
+    column-gap: 8px;
+  }
+  .remote-screen .dpad {
+    grid-column: 1;
+    align-self: center;
+    width: min(160px, 100%);
+    margin: 0 auto;
+  }
+  .remote-card .navigation-keys {
+    grid-column: 2;
+    flex-direction: column;
+    padding-top: 44px;
+    gap: 0;
+    margin-bottom: 0;
+  }
+  .remote-card .navigation-keys .q-btn__content {
+    flex-direction: row;
+  }
+  .remote-card > .q-separator,
+  .remote-card > .volume-strip {
+    grid-column: 1 / -1;
+  }
+  .device-tabs {
+    height: 52px;
+  }
+}
+/* Device identity and feedback replace the brand toolbar inside a TV. */
+.toolbar-device {
+  min-width: 0;
+  flex: 1;
+}
+.toolbar-volume {
+  flex-shrink: 0;
+  min-height: 44px;
+  min-width: 64px;
+  padding: 4px 8px;
+  color: #c4e6cc;
+  font-size: 18px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.toolbar-volume .q-icon {
+  font-size: 21px;
+  margin-right: 6px;
+}
+.connect-card {
+  padding: 24px;
+  text-align: center;
+}
+.connect-qr {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto 20px;
+  border-radius: 16px;
+}
+.connect-card p {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.access-code {
+  font-size: 32px;
+  font-weight: 650;
+  letter-spacing: 0.15em;
+  color: var(--mint);
+  font-variant-numeric: tabular-nums;
+}
+.admin-login {
+  margin-top: 20px;
+  color: #9db5a8;
+}
+.admin-login .form-stack {
+  padding: 12px 0;
+}
+.toolbar-device h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.toolbar-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #9db5a8;
+  font-size: 11px;
+  line-height: 1.35;
+  margin-top: 3px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.toolbar-status > span {
+  width: 5px;
+  height: 5px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #8eaf9b;
+}
+.toolbar-status.pending > span {
+  animation: pulse 1s infinite;
+  background: var(--mint);
+}
+.toolbar-status.failed {
+  color: #edafa9;
+}
+.toolbar-status.failed > span {
+  background: #edafa9;
+}
+.device-back {
+  flex-shrink: 0;
+  color: #bdd0c4;
+}
+@media (max-width: 639px) {
+  .toolbar-device h1 {
+    font-size: 18px;
+  }
+  .toolbar-status {
+    font-size: 10px;
+  }
+  .device-back {
+    min-width: 44px;
+    min-height: 44px;
+    margin-left: -6px;
+  }
+  .app-toolbar > .power-shortcut {
+    min-width: 40px;
+    min-height: 40px;
+    flex-shrink: 0;
+  }
+}
+.remote-card {
+  position: relative;
+}
+.remote-card .card-power {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  min-width: 44px;
+  min-height: 44px;
+}
+.remote-card .card-power .q-icon {
+  font-size: 23px;
 }

@@ -33,6 +33,8 @@ HttpClient? http = null;
 try
 {
     await StartWebAsync();
+    TestInvitationLifecycle();
+    var browserCookie = await TestBrowserAccessAsync();
     // Real browser-history routes must work on reload, while API typos stay JSON 404s.
     using (var page = await http!.GetAsync("/tvs/00000000-0000-0000-0000-000000000001/remote", token))
     {
@@ -81,6 +83,14 @@ try
     // Recreate the entire web host, not just the store object.
     http!.Dispose(); await app!.StopAsync(token); await app.DisposeAsync(); app = null;
     await StartWebAsync();
+    using (var restored = new HttpRequestMessage(HttpMethod.Get, "/api/access/session"))
+    {
+        // No administrator header: the browser cookie survives a web host restart.
+        restored.Headers.Add("Cookie", browserCookie);
+        using var client = new HttpClient { BaseAddress = http!.BaseAddress };
+        using var response = await client.SendAsync(restored, token);
+        if (response.StatusCode != HttpStatusCode.OK) throw new Exception("Browser session lost after restart.");
+    }
     var persisted = (await CallAsync(HttpMethod.Get, "/api/tvs"))[0];
     if (persisted.GetProperty("id").GetGuid() != id || persisted.GetProperty("address").GetString() != "192.168.50.41" || persisted.GetProperty("macAddress").GetString() != "02:11:22:33:44:55")
         throw new Exception("Profile edit did not survive web host restart.");
@@ -103,6 +113,16 @@ try
     await app!.StopAsync(token);
     await shutdownPeer.WaitAsync(token);
     if (new ProfileStore().List().Length != 0) throw new Exception("Shutdown saved an unfinished pairing.");
+    await app.DisposeAsync(); app = null;
+    Environment.SetEnvironmentVariable("TVREMOTE_ACCESS_TOKEN", Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
+    await StartWebAsync();
+    using (var previousBrowser = new HttpClient { BaseAddress = http!.BaseAddress })
+    {
+        previousBrowser.DefaultRequestHeaders.Add("Cookie", browserCookie);
+        using var rejected = await previousBrowser.GetAsync("/api/access/session", token);
+        if (rejected.StatusCode != HttpStatusCode.Unauthorized) throw new Exception("Key rotation did not invalidate browser sessions.");
+    }
+    Console.WriteLine("PASS: browser code/QR single use and expiry, global/IP limits, protected invitation creation, HttpOnly cookie, origin guard, replay/tamper rejection, restart persistence, logout and key rotation.");
     Console.WriteLine("PASS: HTTP → real Google TV TLS pairing/PIN proof → persistence → host restart → remote key; invalid code, malformed code, conflict, cancel, changed-certificate rejection, shutdown cleanup.");
 }
 finally
@@ -113,7 +133,88 @@ finally
     Environment.SetEnvironmentVariable("TVREMOTE_ACCESS_TOKEN", previousToken);
     Environment.SetEnvironmentVariable("TVREMOTE_DATA", previousData);
     File.Delete(Path.Combine(directory, "profiles.json")); File.Delete(Path.Combine(directory, "profiles.json.tmp"));
+    var keys = Path.Combine(directory, "browser-keys");
+    if (Directory.Exists(keys))
+    {
+        foreach (var key in Directory.GetFiles(keys, "key-*.xml")) File.Delete(key);
+        Directory.Delete(keys);
+    }
     if (Directory.Exists(directory)) Directory.Delete(directory);
+}
+
+void TestInvitationLifecycle()
+{
+    var clock = new TestClock();
+    var access = new BrowserAccess(clock);
+    var invitation = access.Create();
+    var winners = Enumerable.Range(0, 2).AsParallel().Count(i => access.Redeem(i == 0 ? invitation.Code : invitation.Secret, "one-client").Accepted);
+    if (winners != 1) throw new Exception("Invitation was not single use across QR and manual redemption.");
+    var expired = access.Create();
+    clock.Now = clock.Now.AddMinutes(5);
+    if (access.Redeem(expired.Code, "new-client").Accepted) throw new Exception("Expired code accepted.");
+    for (var i = 0; i < 4; i++) access.Redeem("bad", "new-client");
+    if (!access.Redeem("bad", "new-client").Limited) throw new Exception("Code guessing not limited.");
+    clock.Now = clock.Now.AddMinutes(1);
+    if (access.Redeem("bad", "new-client").Limited) throw new Exception("Code limiter did not reset.");
+    var oldest = access.Create();
+    for (var i = 0; i < 8; i++) access.Create();
+    if (access.Redeem(oldest.Secret, "new-client").Accepted) throw new Exception("Invitation capacity not bounded.");
+    for (var i = 0; i < 60; i++) access.Redeem("bad", $"client-{i}");
+    if (!access.Redeem("bad", "another-client").Limited) throw new Exception("Global guessing budget missing.");
+}
+
+async Task<string> TestBrowserAccessAsync()
+{
+    using var browser = new HttpClient(new HttpClientHandler { UseCookies = false }) { BaseAddress = http!.BaseAddress };
+    using (var denied = await browser.PostAsJsonAsync("/api/access/invitations", new { }, token))
+        if (denied.StatusCode != HttpStatusCode.Unauthorized) throw new Exception("Unauthenticated browser created an invitation.");
+    var invitation = await CallAsync(HttpMethod.Post, "/api/access/invitations");
+    var link = new Uri(invitation.GetProperty("url").GetString()!);
+    if (!link.Fragment.StartsWith("#invite=") || link.Query.Length != 0 || link.ToString().Contains(Environment.GetEnvironmentVariable("TVREMOTE_ACCESS_TOKEN")!))
+        throw new Exception("Invitation URL exposed the server key or used a query credential.");
+    using var accepted = await browser.PostAsJsonAsync("/api/access/redeem", new { code = invitation.GetProperty("code").GetString() }, token);
+    if (accepted.StatusCode != HttpStatusCode.OK) throw new Exception("Manual code login failed.");
+    var cookieHeader = accepted.Headers.GetValues("Set-Cookie").Single(x => x.StartsWith("tvremote-session="));
+    if (!cookieHeader.Contains("httponly", StringComparison.OrdinalIgnoreCase) || !cookieHeader.Contains("samesite=strict", StringComparison.OrdinalIgnoreCase))
+        throw new Exception("Browser cookie protections missing.");
+    var cookie = cookieHeader.Split(';')[0];
+    browser.DefaultRequestHeaders.Add("Cookie", cookie);
+    using (var authenticated = await browser.GetAsync("/api/tvs", token))
+        if (authenticated.StatusCode != HttpStatusCode.OK) throw new Exception("Cookie did not authorize TV list.");
+    using (var csrf = new HttpRequestMessage(HttpMethod.Post, "/api/access/invitations"))
+    {
+        csrf.Headers.Add("Origin", "https://another-site.example");
+        using var response = await browser.SendAsync(csrf, token);
+        if (response.StatusCode != HttpStatusCode.Forbidden) throw new Exception("Cross-origin cookie request accepted.");
+    }
+    using (var replay = await browser.PostAsJsonAsync("/api/access/redeem", new { code = link.Fragment[8..] }, token))
+        if (replay.StatusCode != HttpStatusCode.BadRequest) throw new Exception("Consumed code replay accepted.");
+    using var badCookie = new HttpRequestMessage(HttpMethod.Get, "/api/tvs");
+    badCookie.Headers.Add("Cookie", "tvremote-session=invalid");
+    using var anonymous = new HttpClient { BaseAddress = http.BaseAddress };
+    using (var denied = await anonymous.SendAsync(badCookie, token))
+        if (denied.StatusCode != HttpStatusCode.Unauthorized) throw new Exception("Forged browser session accepted.");
+    var qr = await CallAsync(HttpMethod.Post, "/api/access/invitations");
+    using (var qrLogin = await browser.PostAsJsonAsync("/api/access/redeem", new { code = new Uri(qr.GetProperty("url").GetString()!).Fragment[8..] }, token))
+        if (qrLogin.StatusCode != HttpStatusCode.OK) throw new Exception("QR redemption failed.");
+    using (var foreign = new HttpRequestMessage(HttpMethod.Post, "/api/access/redeem"))
+    {
+        foreign.Headers.Add("Origin", "https://another-site.example");
+        foreign.Content = JsonContent.Create(new { code = "12345678" });
+        using var response = await anonymous.SendAsync(foreign, token);
+        if (response.StatusCode != HttpStatusCode.Forbidden) throw new Exception("Cross-origin code redemption accepted.");
+    }
+    for (var i = 0; i < 2; i++)
+    {
+        using var invalid = await browser.PostAsJsonAsync("/api/access/redeem", new { code = "invalid" }, token);
+        if (invalid.StatusCode != HttpStatusCode.BadRequest) throw new Exception("Invalid invitation accepted.");
+    }
+    using (var limited = await browser.PostAsJsonAsync("/api/access/redeem", new { code = "invalid" }, token))
+        if ((int)limited.StatusCode != 429) throw new Exception("HTTP code rate limit missing.");
+    using (var logout = await browser.PostAsync("/api/access/logout", null, token))
+        if (logout.StatusCode != HttpStatusCode.NoContent || !logout.Headers.GetValues("Set-Cookie").Any(x => x.StartsWith("tvremote-session=;")))
+            throw new Exception("Logout did not clear the browser cookie.");
+    return cookie;
 }
 
 async Task StartWebAsync()
@@ -200,4 +301,9 @@ async Task ServeRemoteAsync(X509Certificate2 server, uint? expectedKey)
 sealed class LoopbackTransport : GoogleTvTransport
 {
     protected override IPAddress ResolveAddress(IPAddress address) => IPAddress.Loopback;
+}
+sealed class TestClock : TimeProvider
+{
+    public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+    public override DateTimeOffset GetUtcNow() => Now;
 }

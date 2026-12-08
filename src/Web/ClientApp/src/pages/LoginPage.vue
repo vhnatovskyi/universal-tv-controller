@@ -1,16 +1,41 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { useRouter } from "vue-router";
+import { ref, watch } from "vue";
+import { useRouter, useRoute } from "vue-router";
 import { api } from "../api";
-import { startSession } from "../stores/session";
+import { startSession, browserSession } from "../stores/session";
 import { televisions, profilesLoaded } from "../stores/televisions";
 import { useTask } from "../composables/useTask";
 import type { Tv } from "../types";
 import TaskError from "../components/TaskError.vue";
 
 const input = ref("");
+const code = ref("");
 const router = useRouter();
+const route = useRoute();
 const { pending, error, run } = useTask();
+function redeem(value = code.value) {
+  void run(async (signal) => {
+    await api("/access/redeem", {
+      method: "POST",
+      body: { code: value },
+      signal,
+    });
+    startSession(browserSession);
+    code.value = "";
+    await router.replace("/tvs");
+  });
+}
+watch(
+  () => route.hash,
+  async (hash) => {
+    const invite = new URLSearchParams(hash.slice(1)).get("invite");
+    if (!invite) return;
+    // Remove the credential before redemption, including on errors/reload.
+    await router.replace({ path: "/login", hash: "" });
+    redeem(invite);
+  },
+  { immediate: true },
+);
 function login() {
   void run(async (signal) => {
     const secret = input.value.trim();
@@ -70,35 +95,67 @@ function login() {
     <q-card flat class="surface login-card"
       ><span class="step-badge"><q-icon name="vpn_key" /></span>
       <h2>Ласкаво додому</h2>
-      <p class="muted">Введи ключ доступу до свого сервера.</p>
-      <TaskError :message="error" /><q-form @submit="login" class="form-stack"
-        ><q-input
-          v-model="input"
+      <p class="muted">
+        Відскануй QR звичайною камерою або введи код із підключеного пристрою.
+      </p>
+      <TaskError :message="error" />
+      <q-form @submit="redeem()" class="form-stack">
+        <q-input
+          v-model="code"
           outlined
-          label="Ключ доступу"
-          type="password"
-          autocomplete="current-password"
+          label="Код входу"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          maxlength="11"
           :disable="pending"
-          :rules="[(v) => !!String(v).trim() || 'Введи ключ доступу']"
           autofocus
-          hide-bottom-space /><q-btn
+          :rules="[
+            (v) =>
+              /^\d{8}$/.test(String(v).replace(/[\s-]/g, '')) ||
+              'Введи 8 цифр коду',
+          ]"
+          hide-bottom-space
+        />
+        <q-btn
           type="submit"
           unelevated
           color="primary"
           text-color="dark"
           no-caps
-          size="lg"
-          label="Увійти"
+          label="Відкрити пульти"
           icon-right="arrow_forward"
           :loading="pending"
           class="full-width primary-action"
-      /></q-form>
+        />
+      </q-form>
       <div class="small-note">
-        <q-icon name="lock_outline" /><span
-          >Ключ зберігається лише на час цієї вкладки. Його можна знайти в
-          налаштуваннях сервера.</span
+        <q-icon name="qr_code_scanner" /><span
+          >QR одразу відкриє вибір пульта. Цей браузер запам’ятаємо на 30 днів.
+          Перший код є в журналі запуску сервера.</span
         >
-      </div></q-card
-    >
+      </div>
+      <q-expansion-item label="Вхід адміністратора" class="admin-login">
+        <q-form @submit="login" class="form-stack"
+          ><q-input
+            v-model="input"
+            outlined
+            label="Ключ доступу"
+            type="password"
+            autocomplete="current-password"
+            :disable="pending"
+            :rules="[(v) => !!String(v).trim() || 'Введи ключ доступу']"
+            hide-bottom-space /><q-btn
+            type="submit"
+            unelevated
+            color="primary"
+            text-color="dark"
+            no-caps
+            size="lg"
+            label="Увійти"
+            icon-right="arrow_forward"
+            :loading="pending"
+            class="full-width primary-action"
+        /></q-form> </q-expansion-item
+    ></q-card>
   </q-page>
 </template>

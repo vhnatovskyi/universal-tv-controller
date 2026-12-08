@@ -1,4 +1,4 @@
-import { token, endSession } from "./stores/session";
+import { token, endSession, browserSession } from "./stores/session";
 
 export class ApiError extends Error {
   constructor(
@@ -32,7 +32,10 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
       method: options.method ?? "GET",
       signal: controller.signal,
       headers: {
-        "X-Remote-Token": options.token ?? token.value,
+        "X-Remote-Token":
+          (options.token ?? token.value) === browserSession
+            ? ""
+            : (options.token ?? token.value),
         ...(options.body !== undefined
           ? { "Content-Type": "application/json" }
           : {}),

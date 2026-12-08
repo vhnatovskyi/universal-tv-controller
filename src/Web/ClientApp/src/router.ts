@@ -17,6 +17,11 @@ export const router = createRouter({
       meta: { title: "Мої телевізори" },
     },
     {
+      path: "/connect",
+      component: () => import("./pages/ConnectPage.vue"),
+      meta: { title: "Підключити телефон" },
+    },
+    {
       path: "/add",
       component: () => import("./pages/DiscoveryPage.vue"),
       meta: { title: "Пошук телевізора" },

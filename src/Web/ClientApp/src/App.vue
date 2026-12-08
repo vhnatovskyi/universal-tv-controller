@@ -2,7 +2,14 @@
 import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { token, endSession, selectedTv } from "./stores/session";
-import { clearTelevisions, clearPairing } from "./stores/televisions";
+import { api } from "./api";
+import {
+  clearTelevisions,
+  clearPairing,
+  televisions,
+  deviceFeedback,
+  currentVolume,
+} from "./stores/televisions";
 
 const route = useRoute();
 const router = useRouter();
@@ -10,14 +17,22 @@ const isLogin = computed(() => route.path === "/login");
 const tvId = computed(() =>
   typeof route.params.id === "string" ? route.params.id : "",
 );
+const activeTv = computed(() =>
+  televisions.value.find((tv) => tv.id === tvId.value),
+);
+const feedback = computed(() => deviceFeedback.value[tvId.value]);
 const tabs = [
   { path: "remote", icon: "gamepad", label: "Пульт" },
   { path: "apps", icon: "apps", label: "Застосунки" },
   { path: "text", icon: "keyboard", label: "Текст" },
   { path: "settings", icon: "tune", label: "Профіль" },
 ];
-function logout() {
-  endSession();
+async function logout() {
+  try {
+    await api("/access/logout", { method: "POST" });
+  } finally {
+    endSession();
+  }
 }
 watch(token, (value) => {
   if (!value) {
@@ -32,26 +47,89 @@ watch(token, (value) => {
   <q-layout view="lHh Lpr lFf" class="app-layout">
     <q-header class="app-header">
       <q-toolbar class="app-toolbar">
-        <router-link
-          :to="token ? '/tvs' : '/login'"
-          class="brand"
-          aria-label="Домашній пульт — головна"
-        >
-          <span class="brand-mark"
-            ><q-icon name="settings_remote" size="24px" /></span
-          ><span>домашній<span class="brand-light">пульт</span></span>
-        </router-link>
-        <q-space />
-        <span class="lan-badge"><span /> локальна мережа</span>
-        <q-btn
-          v-if="token"
-          flat
-          round
-          icon="logout"
-          aria-label="Вийти"
-          class="logout-button"
-          @click="logout"
-        />
+        <template v-if="tvId && token">
+          <q-btn
+            to="/tvs"
+            flat
+            round
+            icon="arrow_back"
+            aria-label="До моїх телевізорів"
+            class="device-back"
+          />
+          <div class="toolbar-device">
+            <h1>{{ activeTv?.name ?? "Телевізор" }}</h1>
+            <p
+              role="status"
+              :class="[
+                'toolbar-status',
+                { pending: feedback?.pending, failed: feedback?.failed },
+              ]"
+            >
+              <span />{{
+                feedback?.text ??
+                (activeTv ? "Спаровано · Google TV" : "Завантажуємо…")
+              }}
+            </p>
+          </div>
+          <q-btn
+            v-if="!route.path.endsWith('/remote')"
+            :to="`/tvs/${tvId}/power`"
+            round
+            flat
+            icon="power_settings_new"
+            aria-label="Живлення телевізора"
+            class="power-shortcut"
+          />
+          <q-btn
+            :to="`/tvs/${tvId}/volume`"
+            flat
+            no-caps
+            icon="volume_up"
+            :label="String(currentVolume[tvId] ?? '—')"
+            class="toolbar-volume"
+            :aria-label="
+              currentVolume[tvId] == null
+                ? 'Поточна гучність невідома'
+                : `Поточна гучність: ${currentVolume[tvId]}`
+            "
+          >
+            <q-tooltip>{{
+              currentVolume[tvId] == null
+                ? "Не вдалося зчитати рівень із ТВ"
+                : "Поточна гучність телевізора"
+            }}</q-tooltip>
+          </q-btn>
+        </template>
+        <template v-else>
+          <router-link
+            :to="token ? '/tvs' : '/login'"
+            class="brand"
+            aria-label="Домашній пульт — головна"
+          >
+            <span class="brand-mark"
+              ><q-icon name="settings_remote" size="24px" /></span
+            ><span>домашній<span class="brand-light">пульт</span></span>
+          </router-link>
+          <q-space />
+          <span class="lan-badge"><span /> локальна мережа</span>
+          <q-btn
+            v-if="token"
+            to="/connect"
+            flat
+            round
+            icon="qr_code_2"
+            aria-label="Підключити телефон"
+          />
+          <q-btn
+            v-if="token"
+            flat
+            round
+            icon="logout"
+            aria-label="Вийти"
+            class="logout-button"
+            @click="logout"
+          />
+        </template>
       </q-toolbar>
     </q-header>
     <q-drawer
@@ -111,7 +189,15 @@ watch(token, (value) => {
       </div>
     </q-drawer>
     <q-page-container>
-      <div :class="['main-content', { 'login-content': isLogin }]">
+      <div
+        :class="[
+          'main-content',
+          {
+            'login-content': isLogin,
+            'remote-content': route.path.endsWith('/remote'),
+          },
+        ]"
+      >
         <router-view v-slot="{ Component }"
           ><component
             :is="Component"
