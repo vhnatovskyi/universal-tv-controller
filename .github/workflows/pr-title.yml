@@ -24,9 +24,9 @@ jobs:
           import sys
 
           title = os.environ['PR_TITLE']
-          pattern = r'(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9][a-z0-9._/-]*\))?!?: \S(?:[^\r\n]*\S)?'
+          pattern = r'(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9][a-z0-9._/-]*\))?!?: [A-Z](?:[^\r\n]*\S)?'
           if re.fullmatch(pattern, title) is None:
-              print('::error::PR title must use Conventional Commits: feat(web): Add QR access, fix(ui): Align controls, or ci: Publish Docker images. An area-only prefix such as web: is not valid.')
+              print('::error::Use the historical commit style: feat(web): Add QR access, fix(ui): Align controls, or ci(release): Publish Docker images. Use an English summary starting with a capital letter; web: alone is not a valid type.')
               sys.exit(1)
           print('PASS: Conventional Commits PR title.')
           PY
