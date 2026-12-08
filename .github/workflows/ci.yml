@@ -58,6 +58,8 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
+    outputs:
+      image: ${{ steps.image.outputs.name }}@${{ steps.publish.outputs.digest }}
     env:
       REGISTRY_HOST: ${{ vars.REGISTRY_HOST }}
     steps:
@@ -87,6 +89,7 @@ jobs:
           username: ${{ secrets.REGISTRY_USERNAME }}
           password: ${{ secrets.REGISTRY_PASSWORD }}
       - name: Publish tested main image
+        id: publish
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -99,6 +102,13 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
+
+  deploy-webui:
+    name: Deploy WebUI
+    needs: container
+    uses: ./.github/workflows/deploy-webui.yml
+    with:
+      image: ${{ needs.container.outputs.image }}
 
   windows:
     runs-on: windows-2025

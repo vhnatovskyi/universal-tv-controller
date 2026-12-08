@@ -1,0 +1,7 @@
+# Overlay for the WebUI GitHub Environment. Keep a stable Compose project name
+# so container recreation and runner workspace changes preserve pairing data.
+services:
+  tvremote:
+    image: ${TVREMOTE_IMAGE:?Set the published image to deploy}
+    environment:
+      ASPNETCORE_URLS: http://0.0.0.0:${TVREMOTE_PORT:-5101}
