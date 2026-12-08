@@ -99,9 +99,9 @@ docker build -t universal-tv-controller:web-dev .
 
 ## Артефакти одного релізу
 
-Після успішного web job у CI гілки `main` окремий job публікує `<REGISTRY_HOST>/<owner>/<repository>:sha-<12 символів SHA>` і `:latest` через GitHub Environment **Production**. У pull request образ не публікується й registry-секрети не передаються. Прострочений CI run публікує лише SHA-тег, якщо `main` уже змінився; публікації серіалізовані. Для ручного повторення доступний запуск CI через Actions → CI → Run workflow на `main`.
+Після успішного web job у CI гілки `main` окремий job публікує `<REGISTRY_HOST>/universal-tv-controller:sha-<12 символів SHA>` і `:latest` через GitHub Environment **Production**. У pull request образ не публікується й registry-секрети не передаються. Прострочений CI run публікує лише SHA-тег, якщо `main` уже змінився; публікації серіалізовані. Для ручного повторення доступний запуск CI через Actions → CI → Run workflow на `main`.
 
-Наявний Windows release workflow зберігає EXE installer/portable ZIP/checksums. Незалежний container job того самого тега `vX.Y.Z` використовує **Production**, перевіряє версію, запускає Linux-тести та публікує `<REGISTRY_HOST>/<owner>/<repository>:vX.Y.Z` і `:latest`. Назва owner/repository приводиться до нижнього регістру. Для контрольованого оновлення краще фіксувати версію або SHA.
+Наявний Windows release workflow зберігає EXE installer/portable ZIP/checksums. Незалежний container job того самого тега `vX.Y.Z` використовує **Production**, перевіряє версію, запускає Linux-тести та публікує `<REGISTRY_HOST>/universal-tv-controller:vX.Y.Z` і `:latest`. Шлях образу не містить GitHub owner; registry host приводиться до нижнього регістру. Для контрольованого оновлення краще фіксувати версію або SHA.
 
 Налаштування **Settings → Environments → Production**:
 
@@ -109,6 +109,6 @@ docker build -t universal-tv-controller:web-dev .
 - Secrets `REGISTRY_USERNAME`, `REGISTRY_PASSWORD`: облікові дані з правом push до registry. Workflow не використовує GitHub token для входу в цей registry.
 - За наявності required reviewers або обмежень tags/branches у Production job чекатиме схвалення або відповідного тега. Налаштування захисту workflow не змінює.
 
-З поточною конфігурацією образи: `registry.hoo-ly.com/vhnatovskyi/universal-tv-controller:vX.Y.Z` і `:latest`. Для завантаження приватного образу на ThinkCentre виконай `docker login registry.hoo-ly.com` з обліковими даними читача. Для використання готового образу заміни `build: .` у Compose на `image: registry.hoo-ly.com/vhnatovskyi/universal-tv-controller:vX.Y.Z`, вказавши реальну опубліковану версію; решту LAN/volume/environment налаштувань збережи.
+З поточною конфігурацією образи: `registry.hoo-ly.com/universal-tv-controller:vX.Y.Z` і `:latest`. Для завантаження приватного образу на ThinkCentre виконай `docker login registry.hoo-ly.com` з обліковими даними читача. Для використання готового образу заміни `build: .` у Compose на `image: registry.hoo-ly.com/universal-tv-controller:vX.Y.Z`, вказавши реальну опубліковану версію; решту LAN/volume/environment налаштувань збережи.
 
 Це опис підготовленого workflow, **не твердження про вже опублікований image**. Зміни опубліковано в гілці PR; релізний тег, публікацію образу та Windows-релізу в цьому завданні не запускали. Локальний Compose за замовчуванням збирає з вихідного коду.

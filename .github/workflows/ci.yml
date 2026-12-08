@@ -70,7 +70,7 @@ jobs:
             echo "::error::Set Production variable REGISTRY_HOST to a registry hostname without a scheme or path."
             exit 1
           fi
-          echo "name=${REGISTRY_HOST,,}/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "name=${REGISTRY_HOST,,}/universal-tv-controller" >> "$GITHUB_OUTPUT"
           echo "sha=sha-${GITHUB_SHA:0:12}" >> "$GITHUB_OUTPUT"
           # A delayed run must not replace a newer main image with an older one.
           current_main="$(git ls-remote origin refs/heads/main | cut -f1)"
